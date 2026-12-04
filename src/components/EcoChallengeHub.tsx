@@ -1,0 +1,256 @@
+import React, { useState } from 'react';
+import { User } from 'firebase/auth';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { Award, CheckCircle2, Circle } from 'lucide-react';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { ACHIEVEMENT_BADGES, ECO_CHALLENGES } from '../lib/wastewiseData';
+import type { UserProgressProfile } from '../types';
+
+interface EcoChallengeHubProps {
+  user: User | null;
+  onSignIn: () => void;
+  profile: UserProgressProfile | null;
+}
+
+export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
+  user,
+  onSignIn,
+  profile,
+}) => {
+  const [pillarFilter, setPillarFilter] = useState<string>('All');
+  const [localCompleted, setLocalCompleted] = useState<string[]>([]);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const completedIds = user
+    ? profile?.completedChallenges || []
+    : localCompleted;
+
+  const totalPoints = ECO_CHALLENGES.reduce(
+    (sum, c) => (completedIds.includes(c.id) ? sum + c.points : sum),
+    0
+  );
+
+  const unlockedBadges = ACHIEVEMENT_BADGES.filter(
+    (b) => totalPoints >= b.thresholdPoints
+  );
+
+  const pillars = ['All', 'Reduce', 'Reuse', 'Recycle', 'Science Audit', 'Community'];
+  const visibleChallenges =
+    pillarFilter === 'All'
+      ? ECO_CHALLENGES
+      : ECO_CHALLENGES.filter((c) => c.pillar === pillarFilter);
+
+  const toggleChallenge = async (challengeId: string) => {
+    const alreadyDone = completedIds.includes(challengeId);
+    const nextCompleted = alreadyDone
+      ? completedIds.filter((id) => id !== challengeId)
+      : [...completedIds, challengeId];
+
+    if (!user) {
+      setLocalCompleted(nextCompleted);
+      return;
+    }
+
+    const nextPoints = ECO_CHALLENGES.reduce(
+      (sum, c) => (nextCompleted.includes(c.id) ? sum + c.points : sum),
+      0
+    );
+    const nextBadges = ACHIEVEMENT_BADGES.filter(
+      (b) => nextPoints >= b.thresholdPoints
+    ).map((b) => b.id);
+
+    setUpdatingId(challengeId);
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        ecoPoints: nextPoints,
+        completedChallenges: nextCompleted.slice(0, 30),
+        badges: nextBadges.slice(0, 20),
+        loggedActionsCount: nextCompleted.length,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+        <div className="max-w-3xl">
+          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+            Module 08 · Measurable Source Reduction &amp; Civic Action
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+            EcoChallenge
+          </h1>
+          <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+            Commit to verified waste-reduction, contamination-prevention, and
+            citizen-science milestones. Every action explains the underlying
+            environmental physics or chemistry.
+          </p>
+        </div>
+
+        {!user && (
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="px-4 py-2.5 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Sign In to Sync Progress
+          </button>
+        )}
+      </div>
+
+      {/* Progress & Badges Summary */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+        <div className="lg:col-span-5 bg-[#0B192C] text-white rounded-xl p-6 border border-[#1E3252]">
+          <p className="text-xs font-mono uppercase tracking-wider text-emerald-300">
+            Cumulative Impact Points
+          </p>
+          <div className="mt-2 flex items-baseline gap-3">
+            <span className="font-mono tabular-nums text-4xl font-bold">
+              {totalPoints}
+            </span>
+            <span className="text-xs text-slate-300">
+              / {ECO_CHALLENGES.reduce((s, c) => s + c.points, 0)} max pts
+            </span>
+          </div>
+          <div className="mt-4 h-2.5 bg-[#162B47] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 rounded-full transition-all duration-200"
+              style={{
+                width: `${
+                  (totalPoints /
+                    ECO_CHALLENGES.reduce((s, c) => s + c.points, 0)) *
+                  100
+                }%`,
+              }}
+            />
+          </div>
+          <p className="mt-3 text-xs text-slate-300 font-mono tabular-nums">
+            {completedIds.length} of {ECO_CHALLENGES.length} challenges
+            completed · {unlockedBadges.length} badges unlocked
+          </p>
+        </div>
+
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
+          <h2 className="font-display text-base font-semibold text-[#0B192C] mb-3">
+            Achievement Badges
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {ACHIEVEMENT_BADGES.map((badge) => {
+              const earned = totalPoints >= badge.thresholdPoints;
+              return (
+                <div
+                  key={badge.id}
+                  className={`p-3.5 rounded-lg border flex items-start gap-3 ${
+                    earned
+                      ? 'bg-emerald-50/80 border-emerald-300 text-[#0B192C]'
+                      : 'bg-slate-50 border-slate-200 text-slate-500'
+                  }`}
+                >
+                  <Award
+                    className={`w-5 h-5 shrink-0 mt-0.5 ${
+                      earned ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
+                  />
+                  <div>
+                    <div className="text-xs font-semibold">
+                      {badge.id}{' '}
+                      <span className="font-mono font-normal">
+                        ({badge.thresholdPoints} pts)
+                      </span>
+                    </div>
+                    <div className="text-[11px] mt-0.5">{badge.description}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Segmented Bar */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg overflow-x-auto mb-6 w-fit max-w-full">
+        {pillars.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => setPillarFilter(p)}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              pillarFilter === p
+                ? 'bg-white text-[#0B192C] shadow-sm'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+
+      {/* Challenges Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {visibleChallenges.map((item) => {
+          const done = completedIds.includes(item.id);
+          const busy = updatingId === item.id;
+          return (
+            <div
+              key={item.id}
+              className={`bg-white border rounded-xl p-6 flex flex-col justify-between transition-colors ${
+                done ? 'border-emerald-500 bg-emerald-50/20' : 'border-slate-200'
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-xs font-mono mb-2">
+                  <span className="text-emerald-700 font-semibold">
+                    {item.pillar}
+                  </span>
+                  <span className="tabular-nums text-slate-500">
+                    +{item.points} pts
+                  </span>
+                </div>
+                <h3 className="font-display text-lg font-semibold text-[#0B192C]">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  {item.scientificRationale}
+                </p>
+                <p className="mt-3 text-xs text-slate-500">
+                  <strong className="text-[#0B192C]">Verification:</strong>{' '}
+                  {item.verificationStep}
+                </p>
+              </div>
+
+              <div className="mt-5 pt-4 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void toggleChallenge(item.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    done
+                      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                      : 'bg-slate-100 text-[#0B192C] hover:bg-slate-200'
+                  }`}
+                >
+                  {done ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      Completed
+                    </>
+                  ) : (
+                    <>
+                      <Circle className="w-4 h-4" />
+                      Mark Action Complete
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

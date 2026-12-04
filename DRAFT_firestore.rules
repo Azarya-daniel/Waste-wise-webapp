@@ -1,0 +1,257 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'azaryadaniel19@gmail.com'
+      );
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'ecoPoints', 'completedChallenges',
+        'badges', 'loggedActionsCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'ecoPoints', 'completedChallenges',
+        'badges', 'loggedActionsCount', 'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && data.uid == userId && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.ecoPoints is number && data.ecoPoints >= 0 && data.ecoPoints <= 1000000
+      && data.loggedActionsCount is number && data.loggedActionsCount >= 0 && data.loggedActionsCount <= 100000
+      && data.completedChallenges is list && data.completedChallenges.size() <= 30
+      && (data.completedChallenges.size() == 0 || (data.completedChallenges[0] is string && data.completedChallenges[0].size() <= 80))
+      && data.badges is list && data.badges.size() <= 20
+      && (data.badges.size() == 0 || (data.badges[0] is string && data.badges[0].size() <= 80))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidScan(data) {
+      return data.keys().hasAll([
+        'uid', 'objectName', 'material', 'wasteCategory', 'resinCode',
+        'confidence', 'summary', 'composition', 'environmentalConsequences',
+        'biodegradability', 'recommendedAction', 'uncertaintyNotes', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'objectName', 'material', 'wasteCategory', 'resinCode',
+        'confidence', 'summary', 'composition', 'environmentalConsequences',
+        'biodegradability', 'recommendedAction', 'uncertaintyNotes', 'createdAt'
+      ])
+      && data.uid is string && isValidId(data.uid)
+      && data.objectName is string && data.objectName.size() >= 1 && data.objectName.size() <= 140
+      && data.material is string && data.material.size() >= 1 && data.material.size() <= 140
+      && data.wasteCategory is string && data.wasteCategory.size() <= 40 && data.wasteCategory in [
+        'Plastic Polymer', 'Metal', 'Glass', 'Paper & Cardboard', 'Organic',
+        'Electronic Waste', 'Composite / Multi-Material', 'Hazardous / Special', 'Uncertain / Other'
+      ]
+      && data.resinCode is string && data.resinCode.size() <= 20
+      && data.confidence is string && data.confidence.size() <= 16 && data.confidence in ['high', 'medium', 'low']
+      && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+      && data.composition is string && data.composition.size() >= 1 && data.composition.size() <= 1000
+      && data.environmentalConsequences is string && data.environmentalConsequences.size() >= 1 && data.environmentalConsequences.size() <= 1000
+      && data.biodegradability is string && data.biodegradability.size() >= 1 && data.biodegradability.size() <= 600
+      && data.recommendedAction is string && data.recommendedAction.size() >= 1 && data.recommendedAction.size() <= 800
+      && data.uncertaintyNotes is string && data.uncertaintyNotes.size() >= 1 && data.uncertaintyNotes.size() <= 600
+      && data.createdAt is timestamp;
+    }
+
+    function isValidWasteReport(data) {
+      return data.keys().hasAll([
+        'uid', 'authorName', 'title', 'description', 'category', 'status',
+        'severity', 'locationLabel', 'lat', 'lng', 'upvotes', 'visibility',
+        'photoDataUrl', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'authorName', 'title', 'description', 'category', 'status',
+        'severity', 'locationLabel', 'lat', 'lng', 'upvotes', 'visibility',
+        'photoDataUrl', 'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && isValidId(data.uid)
+      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.description is string && data.description.size() >= 5 && data.description.size() <= 1200
+      && data.category is string && data.category.size() <= 40 && data.category in [
+        'Plastic Accumulation', 'Illegal Dumping', 'E-Waste Hazard',
+        'Organic Overflow', 'Waterway Litter', 'Hazardous Material'
+      ]
+      && data.status is string && data.status.size() <= 32 && data.status in [
+        'Reported', 'In Review', 'Cleanup Scheduled', 'Resolved'
+      ]
+      && data.severity is string && data.severity.size() <= 16 && data.severity in ['Low', 'Moderate', 'High']
+      && data.locationLabel is string && data.locationLabel.size() >= 2 && data.locationLabel.size() <= 140
+      && data.lat is number && data.lat >= -90 && data.lat <= 90
+      && data.lng is number && data.lng >= -180 && data.lng <= 180
+      && data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 1000000
+      && data.visibility is string && data.visibility.size() <= 16 && data.visibility == 'public'
+      && data.photoDataUrl is string && data.photoDataUrl.size() <= 220000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidResearchRecord(data) {
+      return data.keys().hasAll([
+        'uid', 'title', 'schoolOrLab', 'hypothesis', 'methodology',
+        'plasticKg', 'paperKg', 'organicKg', 'metalKg', 'glassKg', 'ewasteKg',
+        'observations', 'conclusion', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'title', 'schoolOrLab', 'hypothesis', 'methodology',
+        'plasticKg', 'paperKg', 'organicKg', 'metalKg', 'glassKg', 'ewasteKg',
+        'observations', 'conclusion', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && isValidId(data.uid)
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.schoolOrLab is string && data.schoolOrLab.size() >= 2 && data.schoolOrLab.size() <= 120
+      && data.hypothesis is string && data.hypothesis.size() >= 5 && data.hypothesis.size() <= 800
+      && data.methodology is string && data.methodology.size() >= 5 && data.methodology.size() <= 1000
+      && data.plasticKg is number && data.plasticKg >= 0 && data.plasticKg <= 100000
+      && data.paperKg is number && data.paperKg >= 0 && data.paperKg <= 100000
+      && data.organicKg is number && data.organicKg >= 0 && data.organicKg <= 100000
+      && data.metalKg is number && data.metalKg >= 0 && data.metalKg <= 100000
+      && data.glassKg is number && data.glassKg >= 0 && data.glassKg <= 100000
+      && data.ewasteKg is number && data.ewasteKg >= 0 && data.ewasteKg <= 100000
+      && data.observations is string && data.observations.size() <= 1500
+      && data.conclusion is string && data.conclusion.size() <= 1200
+      && data.status is string && data.status.size() <= 20 && data.status in ['Draft', 'Completed']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Collection rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ecoPoints == 0
+        && incoming().loggedActionsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'ecoPoints', 'completedChallenges', 'badges', 'loggedActionsCount', 'updatedAt'
+          ]))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /scans/{scanId} {
+      allow get: if isSignedIn() && isValidId(scanId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerified() && isValidId(scanId)
+        && isValidScan(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(scanId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /wasteReports/{reportId} {
+      allow get: if isValidId(reportId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if resource.data.visibility == 'public';
+      allow create: if isVerified() && isValidId(reportId)
+        && isValidWasteReport(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'Reported'
+        && incoming().upvotes == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(reportId)
+        && isValidWasteReport(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Resolved' &&
+            existing().uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'status', 'severity', 'locationLabel', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt']) &&
+            incoming().upvotes == existing().upvotes + 1
+          )
+        );
+      allow delete: if isVerified() && isValidId(reportId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /researchRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerified() && isValidId(recordId)
+        && isValidResearchRecord(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(recordId)
+        && isValidResearchRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Completed' &&
+            existing().uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'schoolOrLab', 'hypothesis', 'methodology',
+              'plasticKg', 'paperKg', 'organicKg', 'metalKg', 'glassKg', 'ewasteKg',
+              'observations', 'conclusion', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

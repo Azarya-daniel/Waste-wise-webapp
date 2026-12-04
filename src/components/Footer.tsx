@@ -1,0 +1,110 @@
+import React from 'react';
+import type { WasteSection } from '../types';
+
+interface FooterProps {
+  onNavigate: (section: WasteSection) => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+  return (
+    <footer className="bg-[#0B192C] text-slate-300 border-t border-[#1E3252]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[#1E3252]">
+          <div className="md:col-span-5">
+            <span className="font-display text-xl font-bold text-white">
+              WasteWise
+            </span>
+            <p className="mt-3 text-sm text-slate-400 leading-relaxed max-w-sm">
+              Environmental material intelligence platform combining Gemini
+              multimodal analysis, polymer science, transparent impact modeling,
+              and citizen waste monitoring.
+            </p>
+          </div>
+
+          <div className="md:col-span-3 space-y-2.5 text-sm">
+            <p className="font-semibold text-white">Intelligence &amp; Science</p>
+            <button
+              type="button"
+              onClick={() => onNavigate('intelligence')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              AI Waste Intelligence
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('explorer')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Waste Science Explorer
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('impact')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Impact Intelligence
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('simulator')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Transformation Simulator
+            </button>
+          </div>
+
+          <div className="md:col-span-4 space-y-2.5 text-sm">
+            <p className="font-semibold text-white">Community &amp; Research</p>
+            <button
+              type="button"
+              onClick={() => onNavigate('wastewatch')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              WasteWatch Community Map
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('research')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Scientific Research Laboratory
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('observatory')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Global Waste Observatory
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('ecochallenge')}
+              className="block text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              EcoChallenge
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
+          <p>
+            Reference datasets: World Bank What a Waste 2.0 · US EPA WARM v16 ·
+            IPCC 2019 Waste Chapter.
+          </p>
+          <p>
+            Mapping powered by Google Maps Platform (
+            <a
+              href="https://cloud.google.com/maps-platform/terms?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-slate-200"
+            >
+              Terms
+            </a>
+            ).
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+};

@@ -1,0 +1,55 @@
+import React from 'react';
+import type { WasteSection } from '../types';
+
+interface WorkspaceSubnavProps {
+  activeSection: WasteSection;
+  onNavigate: (section: WasteSection) => void;
+}
+
+const WORKSPACE_TABS: { id: WasteSection; label: string }[] = [
+  { id: 'intelligence', label: 'AI Waste Intelligence' },
+  { id: 'explorer', label: 'Science Explorer' },
+  { id: 'impact', label: 'Impact Intelligence' },
+  { id: 'simulator', label: 'Simulator' },
+  { id: 'wastewatch', label: 'WasteWatch Map' },
+  { id: 'research', label: 'Research Lab' },
+  { id: 'observatory', label: 'Global Observatory' },
+  { id: 'ecochallenge', label: 'EcoChallenge' },
+];
+
+export const WorkspaceSubnav: React.FC<WorkspaceSubnavProps> = ({
+  activeSection,
+  onNavigate,
+}) => {
+  return (
+    <div className="bg-slate-50 border-b border-slate-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div
+          role="tablist"
+          aria-label="WasteWise modules"
+          className="flex items-center gap-1.5 py-2.5 overflow-x-auto"
+        >
+          {WORKSPACE_TABS.map((tab) => {
+            const active = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={active}
+                type="button"
+                onClick={() => onNavigate(tab.id)}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-[#0B192C] text-white'
+                    : 'text-slate-600 hover:text-[#0B192C] hover:bg-slate-200/70'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

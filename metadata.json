@@ -1,0 +1,6 @@
+{
+  "name": "WasteWise",
+  "description": "AI-powered environmental material intelligence, lifecycle analytics, community waste mapping, and scientific research platform.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

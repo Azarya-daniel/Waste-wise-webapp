@@ -1,0 +1,412 @@
+import React from 'react';
+import {
+  ArrowRight,
+  ScanLine,
+  FlaskConical,
+  BarChart3,
+  RefreshCw,
+  MapPin,
+  Microscope,
+  Globe2,
+  Award,
+  ShieldCheck,
+} from 'lucide-react';
+import type { WasteSection } from '../types';
+
+interface LandingPageProps {
+  onNavigate: (section: WasteSection) => void;
+  onQuickAnalyzeSpecimen: (imageUrl: string, label: string) => void;
+}
+
+const SPECIMEN_PREVIEWS = [
+  {
+    title: 'Clear PET #1 Beverage Bottle',
+    material: 'Polyethylene Terephthalate · High NIR Sortability',
+    image: '/src/assets/images/specimen_pet_bottle_1796322768647.jpg',
+  },
+  {
+    title: 'Printed Circuit Board Assembly',
+    material: 'FR-4 Fiberglass · Copper, Gold & Brominated Flame Retardants',
+    image: '/src/assets/images/specimen_ewaste_pcb_1796322769225.jpg',
+  },
+  {
+    title: 'Brushed Aluminum Beverage Can',
+    material: 'Alloy 3004 / 5182 · Infinite Remelt Circularity',
+    image: '/src/assets/images/specimen_aluminum_can_1796322770012.jpg',
+  },
+  {
+    title: 'Separated Organic Fractions',
+    material: 'Nitrogen Greens & Carbon Browns · Thermophilic Composting',
+    image: '/src/assets/images/specimen_organic_compost_1796322769292.jpg',
+  },
+];
+
+const PLATFORM_MODULES: {
+  id: WasteSection;
+  num: string;
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  featured?: boolean;
+}[] = [
+  {
+    id: 'intelligence',
+    num: '01',
+    title: 'AI Waste Intelligence',
+    description:
+      'Upload or capture any discarded object. Gemini AI identifies likely polymers and materials, explains molecular composition, discloses identification uncertainty, and answers follow-up chemistry questions.',
+    icon: ScanLine,
+    featured: true,
+  },
+  {
+    id: 'explorer',
+    num: '02',
+    title: 'Waste Science Explorer',
+    description:
+      'Compare polymer resin codes (#1–#7), metals, glass cullet, cellulose fibers, organics, and e-waste across chemical structure, thermal melt behavior, and degradation kinetics.',
+    icon: FlaskConical,
+  },
+  {
+    id: 'impact',
+    num: '03',
+    title: 'Environmental Impact Intelligence',
+    description:
+      'Model carbon dioxide equivalent, embodied energy, water consumption, and landfill volume across recycling, composting, anaerobic digestion, incineration, and landfill.',
+    icon: BarChart3,
+  },
+  {
+    id: 'simulator',
+    num: '04',
+    title: 'Waste Transformation Simulator',
+    description:
+      'Step through physical, thermal, and biological transformations in sorting facilities, glass furnaces, pulpers, and windrow composters—explicitly marked as educational process models.',
+    icon: RefreshCw,
+  },
+  {
+    id: 'wastewatch',
+    num: '05',
+    title: 'WasteWatch Community',
+    description:
+      'Document neighborhood waste accumulation and illegal dumping on an interactive Google Map with location coordinates, severity triage, photos, and resolution tracking.',
+    icon: MapPin,
+  },
+  {
+    id: 'research',
+    num: '06',
+    title: 'Scientific Research Laboratory',
+    description:
+      'Design school waste audits, record hypotheses and gravimetric measurements, inspect mass-balance charts, and request AI peer-review feedback.',
+    icon: Microscope,
+  },
+  {
+    id: 'observatory',
+    num: '07',
+    title: 'Global Waste Observatory',
+    description:
+      'Explore verified World Bank and UNEP global waste statistics alongside live WasteWatch community submissions, clearly separated from illustrative projections.',
+    icon: Globe2,
+  },
+  {
+    id: 'ecochallenge',
+    num: '08',
+    title: 'EcoChallenge',
+    description:
+      'Commit to scientifically grounded source-reduction and zero-contamination actions, track cumulative eco-points, and unlock achievement badges.',
+    icon: Award,
+  },
+];
+
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onNavigate,
+  onQuickAnalyzeSpecimen,
+}) => {
+  return (
+    <div className="bg-[#F8FAFC]">
+      {/* Hero Section */}
+      <section className="bg-[#0B192C] text-white border-b border-[#1E3252]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+            {/* Left Copy Column */}
+            <div className="lg:col-span-6 flex flex-col justify-between">
+              <div>
+                <p className="text-xs font-mono tracking-wider uppercase text-emerald-300 mb-4">
+                  Environmental Material Intelligence Platform
+                </p>
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-bold leading-[1.08] tracking-tight text-white [text-wrap:balance]">
+                  Decipher the material science behind every piece of waste.
+                </h1>
+                <p className="mt-6 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+                  Humanity generates over two billion tonnes of municipal waste
+                  each year, yet most discarded materials remain misclassified
+                  or misunderstood. WasteWise unites Gemini multimodal vision,
+                  polymer chemistry, lifecycle modeling, and citizen science in
+                  one analytical workspace.
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('intelligence')}
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ScanLine className="w-4 h-4" />
+                    Launch AI Waste Scanner
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('observatory')}
+                    className="inline-flex items-center gap-2 px-5 py-3.5 bg-[#132642] hover:bg-[#1B3357] border border-[#28426B] text-slate-100 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Explore Global Observatory
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-10 pt-6 border-t border-[#1E3252] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
+                <span>Multimodal Polymer Recognition</span>
+                <span aria-hidden="true">·</span>
+                <span>Transparent EPA WARM &amp; IPCC Factors</span>
+                <span aria-hidden="true">·</span>
+                <span>Honest Uncertainty Reporting</span>
+              </div>
+            </div>
+
+            {/* Right Visual Column */}
+            <div className="lg:col-span-6 flex">
+              <div className="relative w-full min-h-[340px] lg:min-h-[460px] rounded-xl overflow-hidden border border-[#1E3252] bg-[#11223A]">
+                <img
+                  src="/src/assets/images/hero_wastewise_lab_1796322768279.jpg"
+                  alt="Circular materials research laboratory with polymer pellet jars and indoor botanical wall"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B192C]/90 via-[#0B192C]/25 to-transparent" />
+                <div className="absolute bottom-0 inset-x-0 p-6">
+                  <p className="text-xs font-mono text-emerald-300 uppercase tracking-wider mb-1">
+                    Specimen Diagnostic Engine
+                  </p>
+                  <p className="text-sm sm:text-base font-medium text-white max-w-md">
+                    Inspect resin identification codes, thermal stability,
+                    biodegradability timescales, and contamination risks from a
+                    single photograph.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Full-Width 4-Column Verified Baseline Strip */}
+      <section className="bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="pb-4 sm:pb-0 sm:border-r border-slate-200 sm:pr-6">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+                Annual Municipal Waste
+              </p>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C]">
+                2.01B <span className="text-sm font-normal text-slate-500">tonnes/yr</span>
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                World Bank What a Waste 2.0 baseline
+              </p>
+            </div>
+            <div className="pb-4 sm:pb-0 lg:border-r border-slate-200 lg:pr-6">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+                Global Recycling &amp; Compost
+              </p>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-emerald-700">
+                19.0 <span className="text-sm font-normal text-slate-500">%</span>
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Recovered globally across material streams
+              </p>
+            </div>
+            <div className="pb-4 sm:pb-0 sm:border-r border-slate-200 sm:pr-6">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+                Unmanaged Open Dumping
+              </p>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C]">
+                33.0 <span className="text-sm font-normal text-slate-500">%</span>
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                High-risk leakage into soils &amp; waterways
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+                Secondary Aluminum Savings
+              </p>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-emerald-700">
+                95 <span className="text-sm font-normal text-slate-500">% energy</span>
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Remelting vs. primary bauxite electrolysis
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Instant Specimen Scan Gallery */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+              Live Gemini Vision Pipeline
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C]">
+              Test AI Waste Intelligence on Verified Lab Specimens
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('intelligence')}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Upload your own photo
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {SPECIMEN_PREVIEWS.map((specimen) => (
+            <button
+              key={specimen.title}
+              type="button"
+              onClick={() =>
+                onQuickAnalyzeSpecimen(specimen.image, specimen.title)
+              }
+              className="group text-left bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-emerald-500 transition-colors cursor-pointer flex flex-col"
+            >
+              <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
+                <img
+                  src={specimen.image}
+                  alt={specimen.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+                />
+              </div>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[#0B192C]">
+                    {specimen.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                    {specimen.material}
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                  Analyze with Gemini
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 8 Interconnected Modules Directory */}
+      <section className="bg-white border-y border-slate-200 py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="max-w-2xl mb-12">
+            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+              Integrated Ecosystem
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] [text-wrap:balance]">
+              Eight interconnected scientific, analytical, and community modules
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {PLATFORM_MODULES.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => onNavigate(mod.id)}
+                  className={`text-left p-6 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
+                    mod.featured
+                      ? 'md:col-span-2 bg-[#0B192C] text-white border-[#1E3252] hover:border-emerald-500'
+                      : 'bg-[#F8FAFC] text-[#0B192C] border-slate-200 hover:border-emerald-600 hover:bg-white'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-4 mb-4">
+                      <span
+                        className={`font-mono text-xs font-medium ${
+                          mod.featured ? 'text-emerald-300' : 'text-emerald-700'
+                        }`}
+                      >
+                        Module {mod.num}
+                      </span>
+                      <Icon
+                        className={`w-5 h-5 ${
+                          mod.featured ? 'text-emerald-400' : 'text-slate-500'
+                        }`}
+                      />
+                    </div>
+                    <h3 className="font-display text-xl font-semibold">
+                      {mod.title}
+                    </h3>
+                    <p
+                      className={`mt-2.5 text-sm leading-relaxed ${
+                        mod.featured ? 'text-slate-300' : 'text-slate-600'
+                      }`}
+                    >
+                      {mod.description}
+                    </p>
+                  </div>
+
+                  <div
+                    className={`mt-6 inline-flex items-center gap-1.5 text-xs font-semibold ${
+                      mod.featured ? 'text-emerald-300' : 'text-emerald-700'
+                    }`}
+                  >
+                    Open module
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Scientific Integrity Pledge */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
+        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-8">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-800 mb-3">
+              <ShieldCheck className="w-4 h-4" />
+              Scientific Rigor &amp; Data Transparency
+            </div>
+            <h2 className="font-display text-2xl font-bold text-[#0B192C]">
+              Built for empirical honesty—never guesswork
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-slate-700 leading-relaxed">
+              Visual inspection alone cannot confirm hidden chemical additives,
+              laminated barriers, or local MRF acceptance rules. WasteWise
+              explicitly surfaces confidence levels and diagnostic limitations
+              on every scan, separates verified World Bank and EPA WARM v16
+              datasets from educational simulations, and preserves user-submitted
+              community records transparently.
+            </p>
+          </div>
+          <div className="lg:col-span-4 flex lg:justify-end">
+            <button
+              type="button"
+              onClick={() => onNavigate('research')}
+              className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Open Research Lab
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};

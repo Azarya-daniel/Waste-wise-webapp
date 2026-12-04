@@ -1,0 +1,382 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User progress, eco-points, completed challenges, and earned badges without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ecoPoints": {
+          "type": "number"
+        },
+        "completedChallenges": {
+          "type": "array"
+        },
+        "badges": {
+          "type": "array"
+        },
+        "loggedActionsCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "ecoPoints",
+        "completedChallenges",
+        "badges",
+        "loggedActionsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WasteScan": {
+      "title": "WasteScan",
+      "description": "Saved Gemini AI Waste Intelligence specimen analysis record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "objectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "material": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "wasteCategory": {
+          "type": "string",
+          "maxLength": 40,
+          "enum": [
+            "Plastic Polymer",
+            "Metal",
+            "Glass",
+            "Paper & Cardboard",
+            "Organic",
+            "Electronic Waste",
+            "Composite / Multi-Material",
+            "Hazardous / Special",
+            "Uncertain / Other"
+          ]
+        },
+        "resinCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "confidence": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["high", "medium", "low"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "composition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "environmentalConsequences": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "biodegradability": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "recommendedAction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "uncertaintyNotes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "objectName",
+        "material",
+        "wasteCategory",
+        "resinCode",
+        "confidence",
+        "summary",
+        "composition",
+        "environmentalConsequences",
+        "biodegradability",
+        "recommendedAction",
+        "uncertaintyNotes",
+        "createdAt"
+      ]
+    },
+    "WasteReport": {
+      "title": "WasteReport",
+      "description": "Community-submitted WasteWatch environmental incident report displayed on the map.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40,
+          "enum": [
+            "Plastic Accumulation",
+            "Illegal Dumping",
+            "E-Waste Hazard",
+            "Organic Overflow",
+            "Waterway Litter",
+            "Hazardous Material"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 32,
+          "enum": ["Reported", "In Review", "Cleanup Scheduled", "Resolved"]
+        },
+        "severity": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["Low", "Moderate", "High"]
+        },
+        "locationLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "upvotes": {
+          "type": "number"
+        },
+        "visibility": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["public"]
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "maxLength": 220000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "authorName",
+        "title",
+        "description",
+        "category",
+        "status",
+        "severity",
+        "locationLabel",
+        "lat",
+        "lng",
+        "upvotes",
+        "visibility",
+        "photoDataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResearchRecord": {
+      "title": "ResearchRecord",
+      "description": "Scientific Research Laboratory and School Waste-Audit investigation record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "schoolOrLab": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "hypothesis": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "methodology": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "plasticKg": {
+          "type": "number"
+        },
+        "paperKg": {
+          "type": "number"
+        },
+        "organicKg": {
+          "type": "number"
+        },
+        "metalKg": {
+          "type": "number"
+        },
+        "glassKg": {
+          "type": "number"
+        },
+        "ewasteKg": {
+          "type": "number"
+        },
+        "observations": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "conclusion": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 20,
+          "enum": ["Draft", "Completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "title",
+        "schoolOrLab",
+        "hypothesis",
+        "methodology",
+        "plasticKg",
+        "paperKg",
+        "organicKg",
+        "metalKg",
+        "glassKg",
+        "ewasteKg",
+        "observations",
+        "conclusion",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-provisioned administrator marker document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Authenticated user eco-challenge progress and display profile."
+    },
+    "/scans/{scanId}": {
+      "schema": {
+        "$ref": "#/entities/WasteScan"
+      },
+      "description": "User-owned Gemini AI waste specimen scan records."
+    },
+    "/wasteReports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/WasteReport"
+      },
+      "description": "Public community WasteWatch incident reports with geolocation coordinates."
+    },
+    "/researchRecords/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/ResearchRecord"
+      },
+      "description": "User-owned scientific research and school waste-audit logs."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Administrator privilege lookup documents."
+    }
+  }
+}
