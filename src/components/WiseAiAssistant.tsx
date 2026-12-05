@@ -262,6 +262,108 @@ function formatConversationDate(ms?: number): string {
   }
 }
 
+export interface ExecuteWiseAiTurnParams {
+  uid: string;
+  conversationId: string;
+  threadTitle: string;
+  trimmedPrompt: string;
+  historyBeforeSend: Array<{ role: 'user' | 'assistant'; content: string }>;
+  depth: WiseAiDepth;
+  baseCount: number;
+  needsParentCreation: boolean;
+  skipAddingUserBubble: boolean;
+  signal: AbortSignal;
+  persistMessage: typeof persistWiseAiMessage;
+  sendPromptToAi: typeof sendWiseAiPrompt;
+  onUserBubble: (messageId: string, createdAtMs: number) => void;
+  onCreatingParentChange: (creating: boolean) => void;
+  onParentCommitted: (conversationId: string) => void;
+  onParentCommitFailed: () => void;
+  onAssistantBubble: (messageId: string, reply: string, createdAtMs: number) => void;
+  onAssistantPersistFailed: () => void;
+  isStale: () => boolean;
+}
+
+export async function executeWiseAiConversationTurn(
+  params: ExecuteWiseAiTurnParams
+): Promise<void> {
+  let parentReady = !params.needsParentCreation;
+
+  if (!params.skipAddingUserBubble) {
+    const userMsgId = generateWiseAiId('msg');
+    params.onUserBubble(userMsgId, Date.now());
+
+    if (params.needsParentCreation) {
+      params.onCreatingParentChange(true);
+    }
+    try {
+      await params.persistMessage({
+        uid: params.uid,
+        conversationId: params.conversationId,
+        messageId: userMsgId,
+        role: 'user',
+        content: params.trimmedPrompt,
+        title: params.threadTitle,
+        isNewConversation: params.needsParentCreation,
+        nextMessageCount: Math.max(1, params.baseCount + 1),
+      });
+      if (params.needsParentCreation) {
+        parentReady = true;
+        params.onParentCommitted(params.conversationId);
+      }
+    } catch {
+      if (params.needsParentCreation) {
+        parentReady = false;
+      }
+      params.onParentCommitFailed();
+    } finally {
+      if (params.needsParentCreation) {
+        params.onCreatingParentChange(false);
+      }
+    }
+  }
+
+  if (params.signal.aborted || params.isStale()) {
+    return;
+  }
+
+  const result = await params.sendPromptToAi({
+    message: params.trimmedPrompt,
+    history: params.historyBeforeSend,
+    depth: params.depth,
+    conversationTitle: params.threadTitle,
+    signal: params.signal,
+  });
+
+  if (params.signal.aborted || params.isStale()) {
+    return;
+  }
+
+  const assistantMsgId = generateWiseAiId('msg');
+  params.onAssistantBubble(assistantMsgId, result.reply, Date.now());
+
+  // Never call batch.update() on a parent conversation that failed to create.
+  if (!parentReady) {
+    return;
+  }
+
+  try {
+    await params.persistMessage({
+      uid: params.uid,
+      conversationId: params.conversationId,
+      messageId: assistantMsgId,
+      role: 'assistant',
+      content: result.reply,
+      title: params.threadTitle,
+      isNewConversation: false,
+      nextMessageCount:
+        params.baseCount + (params.skipAddingUserBubble ? 1 : 2),
+    });
+  } catch {
+    params.onAssistantPersistFailed();
+  }
+}
+
 export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -272,9 +374,13 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
   const [conversations, setConversations] = useState<WiseAiConversationRecord[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [confirmedConversationIds, setConfirmedConversationIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const [cloudMessages, setCloudMessages] = useState<WiseAiMessageRecord[]>([]);
   const [localMessages, setLocalMessages] = useState<WiseAiMessageRecord[]>([]);
 
+  const [isCreatingConversation, setIsCreatingConversation] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorState, setErrorState] = useState<{
     message: string;
@@ -288,8 +394,35 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const conversationEpochRef = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const userId = user?.uid ?? null;
+
+  const isActiveConversationPersisted = useMemo(() => {
+    if (!activeConversationId) return false;
+    if (confirmedConversationIds.has(activeConversationId)) return true;
+    return conversations.some((c) => c.id === activeConversationId);
+  }, [activeConversationId, confirmedConversationIds, conversations]);
+
+  const markConversationPersisted = useCallback((conversationId: string) => {
+    setConfirmedConversationIds((prev) => {
+      if (prev.has(conversationId)) return prev;
+      const next = new Set(prev);
+      next.add(conversationId);
+      return next;
+    });
+  }, []);
+
+  const unmarkConversationPersisted = useCallback((conversationId: string) => {
+    setConfirmedConversationIds((prev) => {
+      if (!prev.has(conversationId)) return prev;
+      const next = new Set(prev);
+      next.delete(conversationId);
+      return next;
+    });
+  }, []);
 
   const displayName = useMemo(() => {
     const raw = user?.displayName?.trim();
@@ -299,54 +432,73 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
   // Subscribe to authenticated user's Wise AI conversation list
   useEffect(() => {
-    if (!user) {
+    conversationEpochRef.current += 1;
+
+    if (!userId) {
       setConversations([]);
       setCloudMessages([]);
+      setLocalMessages([]);
+      setConfirmedConversationIds(new Set());
       setActiveConversationId(null);
+      setIsCreatingConversation(false);
       setCloudNotice(null);
       return;
     }
 
+    let isSubscribed = true;
     const unsub = subscribeWiseAiConversations(
-      user.uid,
+      userId,
       (list) => {
+        if (!isSubscribed) return;
         setConversations(list);
       },
       (msg) => {
+        if (!isSubscribed) return;
         setCloudNotice(msg);
       }
     );
 
-    return () => unsub();
-  }, [user]);
+    return () => {
+      isSubscribed = false;
+      unsub();
+    };
+  }, [userId]);
 
-  // Subscribe to active conversation's messages
+  // Subscribe to active conversation's messages ONLY once parent doc is confirmed in Firestore
   useEffect(() => {
-    if (!user || !activeConversationId) {
+    if (!userId || !activeConversationId || !isActiveConversationPersisted) {
       setCloudMessages([]);
       return;
     }
 
+    let isSubscribed = true;
+    const targetConvId = activeConversationId;
+
     const unsub = subscribeWiseAiMessages(
-      user.uid,
-      activeConversationId,
+      userId,
+      targetConvId,
       (msgs) => {
+        if (!isSubscribed) return;
         setCloudMessages(msgs);
         // Remove local optimistic messages that have synced from Firestore
         const syncedIds = new Set(msgs.map((m) => m.id));
         setLocalMessages((prev) =>
           prev.filter(
-            (m) => m.conversationId === activeConversationId && !syncedIds.has(m.id)
+            (m) => m.conversationId === targetConvId && !syncedIds.has(m.id)
           )
         );
       },
       (msg) => {
+        if (!isSubscribed) return;
         setCloudNotice(msg);
       }
     );
 
-    return () => unsub();
-  }, [user, activeConversationId]);
+    return () => {
+      isSubscribed = false;
+      unsub();
+    };
+  }, [userId, activeConversationId, isActiveConversationPersisted]);
 
   // Merge synced Firestore messages with unsynced/optimistic local messages cleanly
   const displayedMessages = useMemo(() => {
@@ -408,14 +560,17 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsGenerating(false);
+    setIsCreatingConversation(false);
   }, []);
 
   const handleStartNewConversation = useCallback(() => {
+    conversationEpochRef.current += 1;
     if (isGenerating) {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
       setIsGenerating(false);
     }
+    setIsCreatingConversation(false);
     setActiveConversationId(null);
     setCloudMessages([]);
     setLocalMessages([]);
@@ -428,11 +583,20 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
   const handleSelectConversation = useCallback(
     (conversationId: string) => {
+      if (conversationId === activeConversationId) {
+        if (!isExpanded) {
+          setShowHistory(false);
+        }
+        return;
+      }
+      conversationEpochRef.current += 1;
       if (isGenerating) {
         abortControllerRef.current?.abort();
         abortControllerRef.current = null;
         setIsGenerating(false);
       }
+      setIsCreatingConversation(false);
+      setCloudMessages([]);
       setActiveConversationId(conversationId);
       setLocalMessages([]);
       setErrorState(null);
@@ -442,15 +606,17 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
         setShowHistory(false);
       }
     },
-    [isGenerating, isExpanded]
+    [activeConversationId, isGenerating, isExpanded]
   );
 
   const handleConfirmClearConversation = useCallback(async () => {
+    conversationEpochRef.current += 1;
     if (isGenerating) {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
       setIsGenerating(false);
     }
+    setIsCreatingConversation(false);
 
     const targetConvId = activeConversationId;
     setConfirmClearOpen(false);
@@ -460,6 +626,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
     setActiveConversationId(null);
 
     if (user && targetConvId) {
+      unmarkConversationPersisted(targetConvId);
       setIsDeleting(true);
       try {
         await deleteWiseAiConversation(user.uid, targetConvId);
@@ -471,14 +638,16 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
         setIsDeleting(false);
       }
     }
-  }, [isGenerating, activeConversationId, user]);
+  }, [isGenerating, activeConversationId, user, unmarkConversationPersisted]);
 
   const handleDeleteHistoryItem = useCallback(
     async (convId: string) => {
       if (!user) return;
       setIsDeleting(true);
       setPendingDeleteConvId(null);
+      unmarkConversationPersisted(convId);
       if (activeConversationId === convId) {
+        conversationEpochRef.current += 1;
         setActiveConversationId(null);
         setCloudMessages([]);
         setLocalMessages([]);
@@ -493,7 +662,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
         setIsDeleting(false);
       }
     },
-    [user, activeConversationId]
+    [user, activeConversationId, unmarkConversationPersisted]
   );
 
   const sendPrompt = useCallback(
@@ -514,8 +683,10 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
       setErrorState(null);
       setConfirmClearOpen(false);
 
+      const turnEpoch = conversationEpochRef.current;
       const isBrandNewThread = !activeConversationId;
       const conversationId = activeConversationId ?? generateWiseAiId('conv');
+      const needsParentCreation = isBrandNewThread || !isActiveConversationPersisted;
       const threadTitle =
         activeConversation?.title || deriveConversationTitle(trimmed);
 
@@ -529,36 +700,9 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
         .map((m) => ({ role: m.role, content: m.content }));
 
       const baseCount = activeConversation?.messageCount ?? displayedMessages.length;
-      const userMsgId = generateWiseAiId('msg');
-      const userTimestampMs = Date.now();
 
       if (!options?.skipAddingUserBubble) {
         setInputValue('');
-        const optimisticUserMsg: WiseAiMessageRecord = {
-          id: userMsgId,
-          uid: user.uid,
-          conversationId,
-          role: 'user',
-          content: trimmed,
-          createdAtMs: userTimestampMs,
-        };
-        setLocalMessages((prev) => [...prev, optimisticUserMsg]);
-
-        // Persist user message atomically with conversation header
-        void persistWiseAiMessage({
-          uid: user.uid,
-          conversationId,
-          messageId: userMsgId,
-          role: 'user',
-          content: trimmed,
-          title: threadTitle,
-          isNewConversation: isBrandNewThread,
-          nextMessageCount: baseCount + 1,
-        }).catch(() => {
-          setCloudNotice(
-            'Message kept in this session. Deploy updated Firestore rules to persist Wise AI history.'
-          );
-        });
       }
 
       const controller = new AbortController();
@@ -566,45 +710,72 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
       setIsGenerating(true);
 
       try {
-        const result = await sendWiseAiPrompt({
-          message: trimmed,
-          history: historyBeforeSend,
+        await executeWiseAiConversationTurn({
+          uid: user.uid,
+          conversationId,
+          threadTitle,
+          trimmedPrompt: trimmed,
+          historyBeforeSend,
           depth,
-          conversationTitle: threadTitle,
+          baseCount,
+          needsParentCreation,
+          skipAddingUserBubble: Boolean(options?.skipAddingUserBubble),
           signal: controller.signal,
-        });
-
-        const assistantMsgId = generateWiseAiId('msg');
-        const assistantTimestampMs = Date.now();
-        const optimisticAssistantMsg: WiseAiMessageRecord = {
-          id: assistantMsgId,
-          uid: user.uid,
-          conversationId,
-          role: 'assistant',
-          content: result.reply,
-          createdAtMs: assistantTimestampMs,
-        };
-        setLocalMessages((prev) => [...prev, optimisticAssistantMsg]);
-
-        void persistWiseAiMessage({
-          uid: user.uid,
-          conversationId,
-          messageId: assistantMsgId,
-          role: 'assistant',
-          content: result.reply,
-          title: threadTitle,
-          isNewConversation: false,
-          nextMessageCount: baseCount + (options?.skipAddingUserBubble ? 1 : 2),
-        }).catch(() => {
-          setCloudNotice(
-            'Reply kept in this session. Deploy updated Firestore rules to persist Wise AI history.'
-          );
+          persistMessage: persistWiseAiMessage,
+          sendPromptToAi: sendWiseAiPrompt,
+          onUserBubble: (userMsgId, userTimestampMs) => {
+            if (conversationEpochRef.current !== turnEpoch) return;
+            const optimisticUserMsg: WiseAiMessageRecord = {
+              id: userMsgId,
+              uid: user.uid,
+              conversationId,
+              role: 'user',
+              content: trimmed,
+              createdAtMs: userTimestampMs,
+            };
+            setLocalMessages((prev) => [...prev, optimisticUserMsg]);
+          },
+          onCreatingParentChange: (creating) => {
+            if (conversationEpochRef.current === turnEpoch) {
+              setIsCreatingConversation(creating);
+            }
+          },
+          onParentCommitted: (committedConvId) => {
+            markConversationPersisted(committedConvId);
+          },
+          onParentCommitFailed: () => {
+            if (conversationEpochRef.current !== turnEpoch) return;
+            setCloudNotice(
+              needsParentCreation
+                ? 'Could not create conversation in Firestore. Keeping messages in this session only.'
+                : 'Message kept in this session. Deploy updated Firestore rules to persist Wise AI history.'
+            );
+          },
+          onAssistantBubble: (assistantMsgId, reply, assistantTimestampMs) => {
+            if (conversationEpochRef.current !== turnEpoch) return;
+            const optimisticAssistantMsg: WiseAiMessageRecord = {
+              id: assistantMsgId,
+              uid: user.uid,
+              conversationId,
+              role: 'assistant',
+              content: reply,
+              createdAtMs: assistantTimestampMs,
+            };
+            setLocalMessages((prev) => [...prev, optimisticAssistantMsg]);
+          },
+          onAssistantPersistFailed: () => {
+            if (conversationEpochRef.current !== turnEpoch) return;
+            setCloudNotice(
+              'Reply kept in this session. Deploy updated Firestore rules to persist Wise AI history.'
+            );
+          },
+          isStale: () => conversationEpochRef.current !== turnEpoch,
         });
       } catch (err) {
-        if (
-          err instanceof ApiRequestError &&
-          err.status === 499
-        ) {
+        if (conversationEpochRef.current !== turnEpoch) {
+          return;
+        }
+        if (err instanceof ApiRequestError && err.status === 499) {
           // User pressed Stop generating
           return;
         }
@@ -622,16 +793,21 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
         }
-        setIsGenerating(false);
+        if (conversationEpochRef.current === turnEpoch) {
+          setIsGenerating(false);
+          setIsCreatingConversation(false);
+        }
       }
     },
     [
       isGenerating,
       user,
       activeConversationId,
+      isActiveConversationPersisted,
       activeConversation,
       displayedMessages,
       depth,
+      markConversationPersisted,
     ]
   );
 
@@ -1113,7 +1289,9 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:300ms]" />
                           </span>
                           <span className="text-xs text-slate-300">
-                            Wise AI is analyzing your question…
+                            {isCreatingConversation
+                              ? 'Starting conversation…'
+                              : 'Wise AI is analyzing your question…'}
                           </span>
                         </div>
                       </div>
