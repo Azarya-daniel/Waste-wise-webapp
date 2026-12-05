@@ -1,6 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  type UserCredential,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import rawFirebaseConfig from '../../firebase-applet-config.json';
 
@@ -30,6 +35,18 @@ if (typeof window !== 'undefined') {
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+let activePopupSignIn: Promise<UserCredential> | null = null;
+
+export function signInWithGooglePopup(): Promise<UserCredential> {
+  if (activePopupSignIn) {
+    return activePopupSignIn;
+  }
+  activePopupSignIn = signInWithPopup(auth, googleProvider).finally(() => {
+    activePopupSignIn = null;
+  });
+  return activePopupSignIn;
+}
 
 export let analytics: Analytics | null = null;
 if (typeof window !== 'undefined') {
@@ -63,6 +80,9 @@ export function formatFirebaseAuthError(error: unknown): string {
   }
   if (code === 'auth/popup-blocked' || rawMessage.includes('auth/popup-blocked')) {
     return 'Sign-in popup was blocked by your browser. Allow popups for this site and try signing in again.';
+  }
+  if (code === 'auth/web-storage-unsupported' || rawMessage.includes('auth/web-storage-unsupported')) {
+    return 'Browser storage or third-party cookies are blocked in this embedded view. Enable cookies/storage or open WasteWise in a standalone tab to sign in.';
   }
   if (
     code === 'auth/popup-closed-by-user' ||

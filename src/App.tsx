@@ -1,8 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   getRedirectResult,
   onAuthStateChanged,
-  signInWithPopup,
   signInWithRedirect,
   signOut,
   User,
@@ -24,6 +23,7 @@ import {
   googleProvider,
   handleFirestoreError,
   OperationType,
+  signInWithGooglePopup,
 } from './lib/firebase';
 import { Navbar } from './components/Navbar';
 import { WorkspaceSubnav } from './components/WorkspaceSubnav';
@@ -49,7 +49,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const signInPromiseRef = useRef<Promise<void> | null>(null);
   const [userProfile, setUserProfile] = useState<UserProgressProfile | null>(null);
   const [communityReports, setCommunityReports] = useState<WasteReportRecord[]>([]);
   const [pendingSpecimen, setPendingSpecimen] = useState<{
@@ -163,28 +165,46 @@ export default function App() {
   }, []);
 
   const handleSignIn = useCallback(async () => {
-    setAuthError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code ?? '')
-          : '';
-      if (
-        code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment'
-      ) {
-        try {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        } catch (redirectErr) {
-          setAuthError(formatFirebaseAuthError(redirectErr));
-          return;
-        }
-      }
-      setAuthError(formatFirebaseAuthError(err));
+    if (signInPromiseRef.current) {
+      return signInPromiseRef.current;
     }
+
+    setAuthError(null);
+    setIsSigningIn(true);
+
+    const runSignIn = (async () => {
+      try {
+        await signInWithGooglePopup();
+      } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        const isInIframe =
+          typeof window !== 'undefined' && window.self !== window.top;
+
+        if (
+          !isInIframe &&
+          (code === 'auth/popup-blocked' ||
+            code === 'auth/operation-not-supported-in-this-environment')
+        ) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch (redirectErr) {
+            setAuthError(formatFirebaseAuthError(redirectErr));
+            return;
+          }
+        }
+        setAuthError(formatFirebaseAuthError(err));
+      } finally {
+        signInPromiseRef.current = null;
+        setIsSigningIn(false);
+      }
+    })();
+
+    signInPromiseRef.current = runSignIn;
+    return runSignIn;
   }, []);
 
   const handleSignOut = useCallback(async () => {
@@ -231,6 +251,7 @@ export default function App() {
         onNavigate={handleNavigate}
         user={user}
         authReady={authReady}
+        isSigningIn={isSigningIn}
         onSignIn={() => void handleSignIn()}
         onSignOut={() => void handleSignOut()}
       />

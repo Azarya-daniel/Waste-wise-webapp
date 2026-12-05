@@ -8,6 +8,7 @@ interface NavbarProps {
   onNavigate: (section: WasteSection) => void;
   user: User | null;
   authReady: boolean;
+  isSigningIn?: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
 }
@@ -60,6 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onNavigate,
   user,
   authReady,
+  isSigningIn = false,
   onSignIn,
   onSignOut,
 }) => {
@@ -214,10 +216,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <button
               type="button"
+              disabled={isSigningIn}
               onClick={onSignIn}
-              className="hidden md:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden md:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Sign In
+              {isSigningIn ? 'Signing in...' : 'Sign In'}
             </button>
           )}
 
@@ -268,13 +271,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <button
                 type="button"
+                disabled={isSigningIn}
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onSignIn();
                 }}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0B192C] rounded-lg cursor-pointer"
+                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0B192C] disabled:opacity-60 disabled:cursor-not-allowed rounded-lg cursor-pointer"
               >
-                Sign In with Google
+                {isSigningIn ? 'Signing in...' : 'Sign In with Google'}
               </button>
             )}
           </div>
