@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { Award, CheckCircle2, Circle } from 'lucide-react';
@@ -12,6 +12,8 @@ interface EcoChallengeHubProps {
   profile: UserProgressProfile | null;
 }
 
+const VALID_CHALLENGE_IDS = new Set(ECO_CHALLENGES.map((c) => c.id));
+
 export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
   user,
   onSignIn,
@@ -20,10 +22,15 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
   const [pillarFilter, setPillarFilter] = useState<string>('All');
   const [localCompleted, setLocalCompleted] = useState<string[]>([]);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const updatingLockRef = useRef(false);
 
-  const completedIds = user
+  const rawCompleted = user
     ? profile?.completedChallenges || []
     : localCompleted;
+  const completedIds = Array.from(
+    new Set(rawCompleted.filter((id) => VALID_CHALLENGE_IDS.has(id)))
+  );
 
   const totalPoints = ECO_CHALLENGES.reduce(
     (sum, c) => (completedIds.includes(c.id) ? sum + c.points : sum),
@@ -41,10 +48,17 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
       : ECO_CHALLENGES.filter((c) => c.pillar === pillarFilter);
 
   const toggleChallenge = async (challengeId: string) => {
+    if (!VALID_CHALLENGE_IDS.has(challengeId) || updatingLockRef.current) return;
+    setSyncError(null);
+
     const alreadyDone = completedIds.includes(challengeId);
-    const nextCompleted = alreadyDone
-      ? completedIds.filter((id) => id !== challengeId)
-      : [...completedIds, challengeId];
+    const nextCompleted = Array.from(
+      new Set(
+        alreadyDone
+          ? completedIds.filter((id) => id !== challengeId)
+          : [...completedIds, challengeId]
+      )
+    );
 
     if (!user) {
       setLocalCompleted(nextCompleted);
@@ -59,18 +73,26 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
       (b) => nextPoints >= b.thresholdPoints
     ).map((b) => b.id);
 
+    updatingLockRef.current = true;
     setUpdatingId(challengeId);
     try {
       await updateDoc(doc(db, 'users', user.uid), {
         ecoPoints: nextPoints,
-        completedChallenges: nextCompleted.slice(0, 30),
-        badges: nextBadges.slice(0, 20),
+        completedChallenges: nextCompleted,
+        badges: nextBadges,
         loggedActionsCount: nextCompleted.length,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+      } catch {
+        setSyncError(
+          'Unable to save challenge progress right now. Please try again.'
+        );
+      }
     } finally {
+      updatingLockRef.current = false;
       setUpdatingId(null);
     }
   };
@@ -102,6 +124,12 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
           </button>
         )}
       </div>
+
+      {syncError && (
+        <div className="mb-6 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+          {syncError}
+        </div>
+      )}
 
       {/* Progress & Badges Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
@@ -228,7 +256,7 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => void toggleChallenge(item.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-60 ${
                     done
                       ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                       : 'bg-slate-100 text-[#0B192C] hover:bg-slate-200'

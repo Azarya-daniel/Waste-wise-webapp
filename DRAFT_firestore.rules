@@ -34,10 +34,32 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerified() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'azaryadaniel19@gmail.com'
-      );
+      return isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Deterministic EcoChallenge point calculation matching ECO_CHALLENGES
+    function expectedEcoPoints(completed) {
+      return (('zero-single-pet-week' in completed) ? 120 : 0)
+        + (('resin-audit-home' in completed) ? 100 : 0)
+        + (('clean-dry-prep' in completed) ? 90 : 0)
+        + (('ewaste-battery-safe' in completed) ? 150 : 0)
+        + (('compost-cn-balance' in completed) ? 130 : 0)
+        + (('wastewatch-field-map' in completed) ? 140 : 0)
+        + (('school-audit-record' in completed) ? 160 : 0)
+        + (('glass-jar-upcycle' in completed) ? 85 : 0);
+    }
+
+    function hasValidBadgesForPoints(badges, points) {
+      return badges.hasOnly([
+        'Polymer Detective',
+        'Circular Steward',
+        'Field Observer',
+        'Zero-Waste Researcher'
+      ])
+      && (('Polymer Detective' in badges) == (points >= 100))
+      && (('Circular Steward' in badges) == (points >= 300))
+      && (('Field Observer' in badges) == (points >= 500))
+      && (('Zero-Waste Researcher' in badges) == (points >= 800));
     }
 
     // Validation Blueprints
@@ -52,12 +74,24 @@ service cloud.firestore {
       ])
       && data.uid is string && data.uid == userId && isValidId(data.uid)
       && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
-      && data.ecoPoints is number && data.ecoPoints >= 0 && data.ecoPoints <= 1000000
-      && data.loggedActionsCount is number && data.loggedActionsCount >= 0 && data.loggedActionsCount <= 100000
-      && data.completedChallenges is list && data.completedChallenges.size() <= 30
+      && data.completedChallenges is list && data.completedChallenges.size() <= 8
+      && data.completedChallenges.hasOnly([
+        'zero-single-pet-week',
+        'resin-audit-home',
+        'clean-dry-prep',
+        'ewaste-battery-safe',
+        'compost-cn-balance',
+        'wastewatch-field-map',
+        'school-audit-record',
+        'glass-jar-upcycle'
+      ])
       && (data.completedChallenges.size() == 0 || (data.completedChallenges[0] is string && data.completedChallenges[0].size() <= 80))
-      && data.badges is list && data.badges.size() <= 20
+      && data.badges is list && data.badges.size() <= 4
       && (data.badges.size() == 0 || (data.badges[0] is string && data.badges[0].size() <= 80))
+      && data.ecoPoints is number && data.ecoPoints >= 0 && data.ecoPoints <= 975
+      && data.ecoPoints == expectedEcoPoints(data.completedChallenges)
+      && data.loggedActionsCount is number && data.loggedActionsCount == data.completedChallenges.size()
+      && hasValidBadgesForPoints(data.badges, data.ecoPoints)
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -71,14 +105,21 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'uid', 'objectName', 'material', 'wasteCategory', 'resinCode',
         'confidence', 'summary', 'composition', 'environmentalConsequences',
-        'biodegradability', 'recommendedAction', 'uncertaintyNotes', 'createdAt'
+        'biodegradability', 'recommendedAction', 'uncertaintyNotes', 'createdAt',
+        'subCategory', 'organicFraction', 'wasteNature', 'categoryRationale',
+        'compostingSuitability', 'confidenceScore',
+        'physicalChemicalProperties', 'recyclingOrReuseOptions'
       ])
       && data.uid is string && isValidId(data.uid)
       && data.objectName is string && data.objectName.size() >= 1 && data.objectName.size() <= 140
       && data.material is string && data.material.size() >= 1 && data.material.size() <= 140
       && data.wasteCategory is string && data.wasteCategory.size() <= 40 && data.wasteCategory in [
+        'Organic / Biodegradable Waste', 'Plastic Waste', 'Paper and Cardboard',
+        'Glass Waste', 'Metal Waste', 'Electronic Waste', 'Textile Waste',
+        'Hazardous Household Waste', 'Rubber Waste', 'Mixed / Composite Waste',
+        'Other / Uncertain Waste',
         'Plastic Polymer', 'Metal', 'Glass', 'Paper & Cardboard', 'Organic',
-        'Electronic Waste', 'Composite / Multi-Material', 'Hazardous / Special', 'Uncertain / Other'
+        'Composite / Multi-Material', 'Hazardous / Special', 'Uncertain / Other'
       ]
       && data.resinCode is string && data.resinCode.size() <= 20
       && data.confidence is string && data.confidence.size() <= 16 && data.confidence in ['high', 'medium', 'low']
@@ -88,6 +129,32 @@ service cloud.firestore {
       && data.biodegradability is string && data.biodegradability.size() >= 1 && data.biodegradability.size() <= 600
       && data.recommendedAction is string && data.recommendedAction.size() >= 1 && data.recommendedAction.size() <= 800
       && data.uncertaintyNotes is string && data.uncertaintyNotes.size() >= 1 && data.uncertaintyNotes.size() <= 600
+      && (!('subCategory' in data) || (data.subCategory is string && data.subCategory.size() >= 1 && data.subCategory.size() <= 160))
+      && (!('organicFraction' in data) || (data.organicFraction is string && data.organicFraction.size() >= 1 && data.organicFraction.size() <= 300))
+      && (!('wasteNature' in data) || (data.wasteNature is string && data.wasteNature in ['organic', 'inorganic', 'mixed', 'uncertain']))
+      && (!('categoryRationale' in data) || (data.categoryRationale is string && data.categoryRationale.size() >= 1 && data.categoryRationale.size() <= 1000))
+      && (!('compostingSuitability' in data) || (data.compostingSuitability is string && data.compostingSuitability.size() >= 1 && data.compostingSuitability.size() <= 800))
+      && (!('confidenceScore' in data) || (data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100))
+      && (!('recyclingOrReuseOptions' in data) || (
+        data.recyclingOrReuseOptions is list &&
+        data.recyclingOrReuseOptions.size() <= 10 &&
+        (data.recyclingOrReuseOptions.size() == 0 || (data.recyclingOrReuseOptions[0] is string && data.recyclingOrReuseOptions[0].size() <= 300))
+      ))
+      && (!('physicalChemicalProperties' in data) || (
+        data.physicalChemicalProperties is list &&
+        data.physicalChemicalProperties.size() <= 10 &&
+        (
+          data.physicalChemicalProperties.size() == 0 || (
+            data.physicalChemicalProperties[0] is map &&
+            data.physicalChemicalProperties[0].keys().hasAll(['property', 'value']) &&
+            data.physicalChemicalProperties[0].keys().hasOnly(['property', 'value']) &&
+            data.physicalChemicalProperties[0].property is string &&
+            data.physicalChemicalProperties[0].property.size() <= 100 &&
+            data.physicalChemicalProperties[0].value is string &&
+            data.physicalChemicalProperties[0].value.size() <= 200
+          )
+        )
+      ))
       && data.createdAt is timestamp;
     }
 
@@ -120,8 +187,16 @@ service cloud.firestore {
       && data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 1000000
       && data.visibility is string && data.visibility.size() <= 16 && data.visibility == 'public'
       && data.photoDataUrl is string && data.photoDataUrl.size() <= 220000
+      && (data.photoDataUrl.size() == 0 || data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
+    }
+
+    function isValidWasteReportVote(data, voteUid) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'createdAt'])
+      && data.uid is string && data.uid == voteUid && isValidId(data.uid)
+      && data.createdAt is timestamp;
     }
 
     function isValidResearchRecord(data) {
@@ -206,18 +281,35 @@ service cloud.firestore {
         && (
           isAdmin() ||
           (
-            existing().status != 'Resolved' &&
+            existing().status == 'Reported' &&
             existing().uid == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'description', 'category', 'status', 'severity', 'locationLabel', 'updatedAt'
+              'title', 'description', 'category', 'severity', 'locationLabel', 'updatedAt'
             ])
           ) ||
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt']) &&
-            incoming().upvotes == existing().upvotes + 1
+            incoming().upvotes == existing().upvotes + 1 &&
+            !exists(/databases/$(database)/documents/wasteReports/$(reportId)/votes/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/wasteReports/$(reportId)/votes/$(request.auth.uid))
           )
         );
       allow delete: if isVerified() && isValidId(reportId) && (existing().uid == request.auth.uid || isAdmin());
+
+      match /votes/{voteUid} {
+        allow get: if isSignedIn() && isValidId(reportId) && isValidId(voteUid)
+          && (request.auth.uid == voteUid || isAdmin());
+        allow list: if false;
+        allow create: if isVerified() && isValidId(reportId) && isValidId(voteUid)
+          && isValidWasteReportVote(incoming(), voteUid)
+          && voteUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/wasteReports/$(reportId))
+          && getAfter(/databases/$(database)/documents/wasteReports/$(reportId)).data.upvotes
+             == get(/databases/$(database)/documents/wasteReports/$(reportId)).data.upvotes + 1;
+        allow update: if false;
+        allow delete: if false;
+      }
     }
 
     match /researchRecords/{recordId} {

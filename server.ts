@@ -6,73 +6,252 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   analyzeWasteImageRequest,
-  getConfiguredModelName,
   isGeminiKeyConfigured,
   researchReviewRequest,
   wasteChatRequest,
 } from './src/lib/wasteGeminiService.ts';
+import {
+  extractBearerToken,
+  verifyFirebaseIdToken,
+} from './functions/_shared/firebaseAuth.ts';
+import { resolveCorsHeaders } from './functions/_shared/http.ts';
+import {
+  enforceRateLimit,
+  getNonPiiUsageSummary,
+  getRateLimiterMode,
+  type RateLimitedEndpoint,
+} from './functions/_shared/rateLimit.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
-async function startServer() {
-  const app = express();
-  app.use(express.json({ limit: '10mb' }));
+function getRequestFullUrl(req: Request): string {
+  const host = req.get('host') || `localhost:${PORT}`;
+  const protocol = req.protocol || 'http';
+  return `${protocol}://${host}${req.originalUrl}`;
+}
 
-  app.get('/api/health', (_req: Request, res: Response) => {
+function applyApiCors(req: Request, res: Response): boolean {
+  const cors = resolveCorsHeaders(req.get('origin'), getRequestFullUrl(req));
+  for (const [k, v] of Object.entries(cors.headers)) {
+    res.setHeader(k, v);
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (!cors.allowed) {
+    res.status(403).json({
+      error: 'Origin not permitted by WasteWise CORS policy.',
+      source: 'cors',
+    });
+    return false;
+  }
+  return true;
+}
+
+function rejectWrongMethod(
+  expected: 'GET' | 'POST'
+): (req: Request, res: Response) => void {
+  return (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
+    res.setHeader('Allow', `${expected}, OPTIONS`);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.status(405).json({
+      error: `Method ${req.method.toUpperCase()} not allowed. Expected ${expected}.`,
+      source: 'validation',
+    });
+  };
+}
+
+function handleJsonAiEndpoint(
+  endpoint: RateLimitedEndpoint,
+  handler: (body: unknown, uid: string) => Promise<{
+    ok: boolean;
+    status: number;
+    data?: Record<string, unknown>;
+    error?: string;
+    source?: string;
+    retryAfterSeconds?: number;
+  }>
+) {
+  return async (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
+    const token = extractBearerToken(req.get('authorization'));
+    if (!token) {
+      res.status(401).json({
+        error:
+          'Authentication required. Please sign in with Google to use WasteWise AI services.',
+        source: 'auth',
+      });
+      return;
+    }
+
+    const authResult = await verifyFirebaseIdToken(token);
+    if (!authResult.ok) {
+      res.status(authResult.status).json({
+        error: authResult.error,
+        source: authResult.source,
+      });
+      return;
+    }
+
+    const ct = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (ct !== 'application/json' && !ct.endsWith('+json')) {
+      res.status(415).json({
+        error: 'Unsupported Content-Type. Expected application/json.',
+        source: 'validation',
+      });
+      return;
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      res.status(400).json({
+        error: 'Request payload must be a valid JSON object.',
+        source: 'validation',
+      });
+      return;
+    }
+
+    const bodyRecord = req.body as Record<string, unknown>;
+    if (
+      'apiKey' in bodyRecord ||
+      'geminiApiKey' in bodyRecord ||
+      'GEMINI_API_KEY' in bodyRecord
+    ) {
+      res.status(400).json({
+        error:
+          'Client-supplied API keys are not accepted. AI credentials are managed strictly on the server.',
+        source: 'validation',
+      });
+      return;
+    }
+
+    const rateDecision = await enforceRateLimit(endpoint, authResult.user.uid);
+    for (const [k, v] of Object.entries(rateDecision.headers)) {
+      res.setHeader(k, v);
+    }
+
+    if (!rateDecision.allowed) {
+      res.status(rateDecision.status).json({
+        error: rateDecision.error,
+        source: rateDecision.source,
+        scope: rateDecision.scope,
+        retryAfterSeconds: rateDecision.retryAfterSeconds,
+      });
+      return;
+    }
+
+    const result = await handler(req.body, authResult.user.uid);
+    if (!result.ok) {
+      if (result.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(result.retryAfterSeconds));
+      }
+      res.status(result.status).json({
+        error: result.error,
+        source: result.source,
+        ...(result.retryAfterSeconds
+          ? { retryAfterSeconds: result.retryAfterSeconds }
+          : {}),
+      });
+      return;
+    }
+
+    res.status(200).json(result.data);
+  };
+}
+
+export async function createWasteWiseApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use('/api', express.json({ limit: '6mb' }));
+
+  app.options('/api/*', (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
+    res.status(204).end();
+  });
+
+  app.get('/api/health', (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    const mode = getRateLimiterMode();
     res.json({
       ok: true,
       service: 'wastewise-api',
       runtime: 'express',
       geminiConfigured: isGeminiKeyConfigured(),
-      model: getConfiguredModelName(),
+      authVerificationReady: true,
+      sharedRateLimitConfigured:
+        mode === 'durable-object' || mode === 'kv' || mode === 'memory',
     });
   });
+  app.all('/api/health', rejectWrongMethod('GET'));
 
-  app.post('/api/analyze-waste', async (req: Request, res: Response) => {
-    const result = await analyzeWasteImageRequest(req.body);
+  app.get('/api/admin/usage', async (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    if (!result.ok) {
-      res.status(result.status).json({
-        error: result.error,
-        source: result.source,
+
+    const token = extractBearerToken(req.get('authorization'));
+    if (!token) {
+      res.status(401).json({
+        error: 'Authentication required.',
+        source: 'auth',
       });
       return;
     }
-    res.status(200).json(result.data);
-  });
 
-  app.post('/api/waste-chat', async (req: Request, res: Response) => {
-    const result = await wasteChatRequest(req.body);
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    if (!result.ok) {
-      res.status(result.status).json({
-        error: result.error,
-        source: result.source,
+    const authResult = await verifyFirebaseIdToken(token);
+    if (!authResult.ok) {
+      res.status(authResult.status).json({
+        error: authResult.error,
+        source: authResult.source,
       });
       return;
     }
-    res.status(200).json(result.data);
-  });
 
-  app.post('/api/research-review', async (req: Request, res: Response) => {
-    const result = await researchReviewRequest(req.body);
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    if (!result.ok) {
-      res.status(result.status).json({
-        error: result.error,
-        source: result.source,
+    if (!authResult.user.isAdmin) {
+      res.status(403).json({
+        error: 'Administrator privileges are required to view usage summaries.',
+        source: 'auth',
       });
       return;
     }
-    res.status(200).json(result.data);
+
+    const summary = await getNonPiiUsageSummary();
+    res.json({ ok: true, summary });
   });
+  app.all('/api/admin/usage', rejectWrongMethod('GET'));
+
+  app.post(
+    '/api/analyze-waste',
+    handleJsonAiEndpoint('analyze-waste', (body, uid) =>
+      analyzeWasteImageRequest(body, undefined, uid)
+    )
+  );
+  app.all('/api/analyze-waste', rejectWrongMethod('POST'));
+
+  app.post(
+    '/api/waste-chat',
+    handleJsonAiEndpoint('waste-chat', (body, uid) =>
+      wasteChatRequest(body, undefined, uid)
+    )
+  );
+  app.all('/api/waste-chat', rejectWrongMethod('POST'));
+
+  app.post(
+    '/api/research-review',
+    handleJsonAiEndpoint('research-review', (body, uid) =>
+      researchReviewRequest(body, undefined, uid)
+    )
+  );
+  app.all('/api/research-review', rejectWrongMethod('POST'));
 
   // Never let unknown /api/* routes fall through to SPA index.html
-  app.use('/api', (_req: Request, res: Response) => {
+  app.use('/api', (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
     res
       .status(404)
       .type('application/json; charset=utf-8')
@@ -89,6 +268,7 @@ async function startServer() {
         next(err);
         return;
       }
+      applyApiCors(req, res);
       const typedErr = err as { type?: string; status?: number; message?: string };
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       if (typedErr?.type === 'entity.too.large' || typedErr?.status === 413) {
@@ -112,16 +292,21 @@ async function startServer() {
       console.error('[WasteWise Express] Unhandled middleware error', {
         path: req.path,
         status: typedErr?.status ?? 500,
-        message: typedErr?.message ?? 'Unknown error',
       });
       res
         .status(typedErr?.status && typedErr.status >= 400 ? typedErr.status : 500)
         .json({
-          error: typedErr?.message || 'Unexpected server error.',
+          error: 'Unexpected server error.',
           source: 'upstream',
         });
     }
   );
+
+  return app;
+}
+
+async function startServer() {
+  const app = await createWasteWiseApp();
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -150,7 +335,12 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start WasteWise server:', err);
-  process.exit(1);
-});
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(__filename)
+) {
+  startServer().catch((err) => {
+    console.error('Failed to start WasteWise server:', err);
+    process.exit(1);
+  });
+}

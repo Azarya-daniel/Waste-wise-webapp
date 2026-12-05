@@ -1,4 +1,4 @@
-export const WASTE_CATEGORIES = [
+export const LEGACY_WASTE_CATEGORIES = [
   'Plastic Polymer',
   'Metal',
   'Glass',
@@ -10,7 +10,32 @@ export const WASTE_CATEGORIES = [
   'Uncertain / Other',
 ] as const;
 
-export type WasteCategory = (typeof WASTE_CATEGORIES)[number];
+export type LegacyWasteCategory = (typeof LEGACY_WASTE_CATEGORIES)[number];
+
+export const SCANNER_WASTE_CATEGORIES = [
+  'Organic / Biodegradable Waste',
+  'Plastic Waste',
+  'Paper and Cardboard',
+  'Glass Waste',
+  'Metal Waste',
+  'Electronic Waste',
+  'Textile Waste',
+  'Hazardous Household Waste',
+  'Rubber Waste',
+  'Mixed / Composite Waste',
+  'Other / Uncertain Waste',
+] as const;
+
+export type ScannerWasteCategory = (typeof SCANNER_WASTE_CATEGORIES)[number];
+
+// Preserve WasteCategory for Material Encyclopedia & saved Firestore records while allowing scanner categories
+export type WasteCategory = LegacyWasteCategory | ScannerWasteCategory;
+
+export const WASTE_CATEGORIES = SCANNER_WASTE_CATEGORIES;
+
+export const WASTE_NATURES = ['organic', 'inorganic', 'mixed', 'uncertain'] as const;
+
+export type WasteNature = (typeof WASTE_NATURES)[number];
 
 export const CONFIDENCE_LEVELS = ['high', 'medium', 'low'] as const;
 
@@ -24,7 +49,11 @@ export interface MaterialPropertyItem {
 export interface WasteAnalysisResult {
   objectName: string;
   material: string;
-  wasteCategory: WasteCategory;
+  wasteCategory: ScannerWasteCategory;
+  subCategory: string;
+  organicFraction: string;
+  wasteNature: WasteNature;
+  categoryRationale: string;
   resinCode: string;
   confidence: ConfidenceLevel;
   confidenceScore: number;
@@ -33,6 +62,7 @@ export interface WasteAnalysisResult {
   physicalChemicalProperties: MaterialPropertyItem[];
   environmentalConsequences: string;
   biodegradability: string;
+  compostingSuitability: string;
   recyclingOrReuseOptions: string[];
   recommendedAction: string;
   uncertaintyNotes: string;
@@ -202,20 +232,196 @@ function asNonEmptyString(val: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function normalizeWasteCategory(val: unknown): WasteCategory {
+const CATEGORY_SYNONYMS: Record<string, ScannerWasteCategory> = {
+  'organic / biodegradable waste': 'Organic / Biodegradable Waste',
+  organic: 'Organic / Biodegradable Waste',
+  'organic waste': 'Organic / Biodegradable Waste',
+  biodegradable: 'Organic / Biodegradable Waste',
+  'biodegradable waste': 'Organic / Biodegradable Waste',
+  'food waste': 'Organic / Biodegradable Waste',
+  'garden waste': 'Organic / Biodegradable Waste',
+  compostable: 'Organic / Biodegradable Waste',
+  'plastic waste': 'Plastic Waste',
+  'plastic polymer': 'Plastic Waste',
+  plastic: 'Plastic Waste',
+  'paper and cardboard': 'Paper and Cardboard',
+  'paper & cardboard': 'Paper and Cardboard',
+  paper: 'Paper and Cardboard',
+  cardboard: 'Paper and Cardboard',
+  'glass waste': 'Glass Waste',
+  glass: 'Glass Waste',
+  'metal waste': 'Metal Waste',
+  metal: 'Metal Waste',
+  'electronic waste': 'Electronic Waste',
+  'e-waste': 'Electronic Waste',
+  ewaste: 'Electronic Waste',
+  'textile waste': 'Textile Waste',
+  textile: 'Textile Waste',
+  fabric: 'Textile Waste',
+  'hazardous household waste': 'Hazardous Household Waste',
+  'hazardous / special': 'Hazardous Household Waste',
+  hazardous: 'Hazardous Household Waste',
+  'rubber waste': 'Rubber Waste',
+  rubber: 'Rubber Waste',
+  'mixed / composite waste': 'Mixed / Composite Waste',
+  'composite / multi-material': 'Mixed / Composite Waste',
+  composite: 'Mixed / Composite Waste',
+  mixed: 'Mixed / Composite Waste',
+  'other / uncertain waste': 'Other / Uncertain Waste',
+  'uncertain / other': 'Other / Uncertain Waste',
+  uncertain: 'Other / Uncertain Waste',
+  other: 'Other / Uncertain Waste',
+};
+
+export function normalizeWasteCategory(val: unknown): ScannerWasteCategory {
   if (typeof val === 'string') {
     const trimmed = val.trim();
-    const exact = WASTE_CATEGORIES.find((c) => c === trimmed);
+    const exact = SCANNER_WASTE_CATEGORIES.find((c) => c === trimmed);
     if (exact) {
       return exact;
     }
     const lower = trimmed.toLowerCase();
-    const ci = WASTE_CATEGORIES.find((c) => c.toLowerCase() === lower);
-    if (ci) {
-      return ci;
+    if (CATEGORY_SYNONYMS[lower]) {
+      return CATEGORY_SYNONYMS[lower];
+    }
+    if (lower.includes('organic') || lower.includes('biodegrad') || lower.includes('compost')) {
+      return 'Organic / Biodegradable Waste';
+    }
+    if (lower.includes('plastic') || lower.includes('polymer')) {
+      return 'Plastic Waste';
+    }
+    if (lower.includes('paper') || lower.includes('cardboard')) {
+      return 'Paper and Cardboard';
+    }
+    if (lower.includes('glass')) {
+      return 'Glass Waste';
+    }
+    if (lower.includes('metal') || lower.includes('aluminum') || lower.includes('steel')) {
+      return 'Metal Waste';
+    }
+    if (lower.includes('electr') || lower.includes('e-waste') || lower.includes('circuit')) {
+      return 'Electronic Waste';
+    }
+    if (lower.includes('textile') || lower.includes('fabric') || lower.includes('cloth')) {
+      return 'Textile Waste';
+    }
+    if (lower.includes('hazard') || lower.includes('battery') || lower.includes('chemical')) {
+      return 'Hazardous Household Waste';
+    }
+    if (lower.includes('rubber') || lower.includes('latex') || lower.includes('tire')) {
+      return 'Rubber Waste';
+    }
+    if (lower.includes('mix') || lower.includes('composite') || lower.includes('multi')) {
+      return 'Mixed / Composite Waste';
     }
   }
-  return 'Uncertain / Other';
+  return 'Other / Uncertain Waste';
+}
+
+export function toFirestoreScanCategory(category: WasteCategory): LegacyWasteCategory {
+  const normalized = normalizeWasteCategory(category);
+  switch (normalized) {
+    case 'Organic / Biodegradable Waste':
+      return 'Organic';
+    case 'Plastic Waste':
+      return 'Plastic Polymer';
+    case 'Paper and Cardboard':
+      return 'Paper & Cardboard';
+    case 'Glass Waste':
+      return 'Glass';
+    case 'Metal Waste':
+      return 'Metal';
+    case 'Electronic Waste':
+      return 'Electronic Waste';
+    case 'Hazardous Household Waste':
+      return 'Hazardous / Special';
+    case 'Mixed / Composite Waste':
+      return 'Composite / Multi-Material';
+    case 'Textile Waste':
+    case 'Rubber Waste':
+    case 'Other / Uncertain Waste':
+    default:
+      return 'Uncertain / Other';
+  }
+}
+
+export function normalizeWasteNature(
+  rawNature: unknown,
+  category: ScannerWasteCategory
+): WasteNature {
+  if (typeof rawNature === 'string') {
+    const lower = rawNature.trim().toLowerCase();
+    if (lower === 'organic' || lower === 'inorganic' || lower === 'mixed' || lower === 'uncertain') {
+      return lower;
+    }
+    if (lower.includes('organic') && !lower.includes('inorganic')) {
+      return 'organic';
+    }
+    if (lower.includes('inorganic')) {
+      return 'inorganic';
+    }
+    if (lower.includes('mix') || lower.includes('composite')) {
+      return 'mixed';
+    }
+  }
+  if (category === 'Organic / Biodegradable Waste') {
+    return 'organic';
+  }
+  if (category === 'Mixed / Composite Waste') {
+    return 'mixed';
+  }
+  if (category === 'Other / Uncertain Waste') {
+    return 'uncertain';
+  }
+  return 'inorganic';
+}
+
+function defaultSubCategory(category: ScannerWasteCategory, material: string): string {
+  switch (category) {
+    case 'Organic / Biodegradable Waste':
+      return `Biodegradable Fraction · ${material}`;
+    case 'Paper and Cardboard':
+      return `Cellulose Fiber · ${material}`;
+    case 'Plastic Waste':
+      return `Synthetic Polymer · ${material}`;
+    case 'Mixed / Composite Waste':
+      return `Multi-Material Stream · ${material}`;
+    default:
+      return `${category} · ${material}`;
+  }
+}
+
+function defaultOrganicFraction(
+  wasteNature: WasteNature,
+  category: ScannerWasteCategory,
+  material: string
+): string {
+  if (wasteNature === 'organic' || category === 'Organic / Biodegradable Waste') {
+    return material;
+  }
+  if (wasteNature === 'mixed') {
+    return `Partial or mixed fraction (${material})`;
+  }
+  if (category === 'Paper and Cardboard') {
+    return 'Processed plant cellulose fiber (compostable only if uncoated and uncontaminated)';
+  }
+  return 'None (Inorganic or synthetic material)';
+}
+
+function defaultCompostingSuitability(
+  wasteNature: WasteNature,
+  category: ScannerWasteCategory
+): string {
+  if (wasteNature === 'organic' || category === 'Organic / Biodegradable Waste') {
+    return 'Suitable for aerobic composting or municipal green/organics collection depending on moisture balance, C:N ratio, and absence of non-biodegradable contaminants.';
+  }
+  if (category === 'Paper and Cardboard') {
+    return 'Uncoated, food-soiled paper or shredded plain cardboard can serve as carbon-rich brown material in composting; plastic-lined or glossy coated paper is not compostable.';
+  }
+  if (wasteNature === 'mixed') {
+    return 'Not suitable for home composting unless organic components are physically separated from synthetic liners, plastics, or foils.';
+  }
+  return 'Not compostable. Keep out of compost bins and organic waste streams.';
 }
 
 function normalizeConfidence(
@@ -326,18 +532,36 @@ export function validateAndNormalizeWasteAnalysis(
     .map((opt) => asNonEmptyString(opt))
     .filter((opt): opt is string => opt !== null);
 
+  const objectName = asNonEmptyString(record.objectName)!;
+  const material = asNonEmptyString(record.material)!;
+  const wasteCategory = normalizeWasteCategory(record.wasteCategory);
+  const wasteNature = normalizeWasteNature(record.wasteNature, wasteCategory);
+  const summary = asNonEmptyString(record.summary)!;
+
   const normalized: WasteAnalysisResult = {
-    objectName: asNonEmptyString(record.objectName)!,
-    material: asNonEmptyString(record.material)!,
-    wasteCategory: normalizeWasteCategory(record.wasteCategory),
+    objectName,
+    material,
+    wasteCategory,
+    subCategory:
+      asNonEmptyString(record.subCategory) ?? defaultSubCategory(wasteCategory, material),
+    organicFraction:
+      asNonEmptyString(record.organicFraction) ??
+      defaultOrganicFraction(wasteNature, wasteCategory, material),
+    wasteNature,
+    categoryRationale:
+      asNonEmptyString(record.categoryRationale) ??
+      `Classified under ${wasteCategory} (${wasteNature}) based on visual morphology and primary material characteristics of ${objectName}.`,
     resinCode: asNonEmptyString(record.resinCode) ?? 'N/A',
     confidence,
     confidenceScore,
-    summary: asNonEmptyString(record.summary)!,
+    summary,
     composition: asNonEmptyString(record.composition)!,
     physicalChemicalProperties,
     environmentalConsequences: asNonEmptyString(record.environmentalConsequences)!,
     biodegradability: asNonEmptyString(record.biodegradability)!,
+    compostingSuitability:
+      asNonEmptyString(record.compostingSuitability) ??
+      defaultCompostingSuitability(wasteNature, wasteCategory),
     recyclingOrReuseOptions,
     recommendedAction: asNonEmptyString(record.recommendedAction)!,
     uncertaintyNotes: asNonEmptyString(record.uncertaintyNotes)!,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { User } from 'firebase/auth';
 import {
   addDoc,
@@ -20,7 +20,7 @@ import {
   Download,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { postApiJson } from '../lib/apiClient';
+import { ApiRequestError, postApiJson } from '../lib/apiClient';
 import type { ResearchRecord } from '../types';
 
 interface ResearchLaboratoryProps {
@@ -61,6 +61,16 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
   const [aiReview, setAiReview] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+
+  const savingLockRef = useRef(false);
+  const reviewLockRef = useRef(false);
+  const reviewAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      reviewAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -158,6 +168,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
   };
 
   const handleSaveRecord = async (targetStatus: 'Draft' | 'Completed') => {
+    if (savingLockRef.current) return;
     if (!user) {
       onSignIn();
       return;
@@ -174,6 +185,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
       return;
     }
 
+    savingLockRef.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -212,24 +224,48 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
         setSaveMessage('Investigation saved to your lab notebook.');
       }
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'researchRecords');
+      try {
+        handleFirestoreError(err, OperationType.WRITE, 'researchRecords');
+      } catch {
+        setFormError(
+          'Unable to save research record. Verify your account is signed in and all fields meet validation limits.'
+        );
+      }
     } finally {
+      savingLockRef.current = false;
       setSaving(false);
     }
   };
 
   const handleDeleteRecord = async (id: string) => {
+    setFormError(null);
     try {
       await deleteDoc(doc(db, 'researchRecords', id));
       if (activeId === id) {
         handleNewInvestigation();
       }
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `researchRecords/${id}`);
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `researchRecords/${id}`);
+      } catch {
+        setFormError('Unable to delete investigation record.');
+      }
     }
   };
 
   const handleRequestPeerReview = async () => {
+    if (reviewLockRef.current) return;
+    if (!user) {
+      setReviewError('Please sign in with Google to run an AI scientific peer review.');
+      onSignIn();
+      return;
+    }
+
+    reviewLockRef.current = true;
+    reviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    reviewAbortRef.current = controller;
+
     setReviewError(null);
     setReviewLoading(true);
     try {
@@ -249,22 +285,27 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
           },
           observations: form.observations,
         },
-        'AI scientific review'
+        'AI scientific review',
+        { signal: controller.signal }
       );
       setAiReview(data.review || '');
     } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 499) {
+        return;
+      }
       setReviewError(
         err instanceof Error ? err.message : 'Unable to generate scientific review.'
       );
     } finally {
+      reviewLockRef.current = false;
       setReviewLoading(false);
     }
   };
 
   const handleExportCsv = () => {
     const rows = [
-      ['Title', `"${form.title}"`],
-      ['Institution', `"${form.schoolOrLab}"`],
+      ['Title', `"${form.title.replace(/"/g, '""')}"`],
+      ['Institution', `"${form.schoolOrLab.replace(/"/g, '""')}"`],
       ['Status', form.status],
       ['Hypothesis', `"${form.hypothesis.replace(/"/g, '""')}"`],
       ['Category', 'Mass (kg)'],
@@ -442,7 +483,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
                       type="button"
                       disabled={saving}
                       onClick={() => void handleSaveRecord('Draft')}
-                      className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-[#0B192C] rounded-lg transition-colors cursor-pointer"
+                      className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-[#0B192C] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Save Draft
                     </button>
@@ -450,7 +491,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
                       type="button"
                       disabled={saving}
                       onClick={() => void handleSaveRecord('Completed')}
-                      className="px-3.5 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg transition-colors cursor-pointer"
+                      className="px-3.5 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Finalize Study
                     </button>

@@ -2,3 +2,28 @@ name = "wastewise"
 compatibility_date = "2025-03-01"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "./dist"
+
+# Shared Persistent Rate Limiting (Cloudflare Pages)
+# Bound via RATE_LIMIT_KV across top-level, production, and preview environments.
+# You may specify a separate namespace ID under [env.preview] if you want to
+# isolate preview branch rate-limit counters from production.
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "6a22c2eb37034e42b5cc2a96a7eb1e74"
+
+[env.production]
+[[env.production.kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "6a22c2eb37034e42b5cc2a96a7eb1e74"
+
+[env.preview]
+[[env.preview.kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "6a22c2eb37034e42b5cc2a96a7eb1e74"
+
+# Optional Durable Object alternative (commented; requires external Worker script):
+# [[durable_objects.bindings]]
+# name = "RATE_LIMIT_DO"
+# class_name = "WasteWiseRateLimiter"
+# script_name = "wastewise-rate-limiter"

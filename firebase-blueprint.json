@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "User progress, eco-points, completed challenges, and earned badges without PII.",
+      "description": "User progress, deterministic eco-points, completed challenges, and earned badges without PII.",
       "type": "object",
       "properties": {
         "uid": {
@@ -50,7 +50,7 @@
     },
     "WasteScan": {
       "title": "WasteScan",
-      "description": "Saved Gemini AI Waste Intelligence specimen analysis record.",
+      "description": "Saved Gemini AI Waste Intelligence specimen analysis record preserving 11-category classification and organic metadata.",
       "type": "object",
       "properties": {
         "uid": {
@@ -73,16 +73,43 @@
           "type": "string",
           "maxLength": 40,
           "enum": [
+            "Organic / Biodegradable Waste",
+            "Plastic Waste",
+            "Paper and Cardboard",
+            "Glass Waste",
+            "Metal Waste",
+            "Electronic Waste",
+            "Textile Waste",
+            "Hazardous Household Waste",
+            "Rubber Waste",
+            "Mixed / Composite Waste",
+            "Other / Uncertain Waste",
             "Plastic Polymer",
             "Metal",
             "Glass",
             "Paper & Cardboard",
             "Organic",
-            "Electronic Waste",
             "Composite / Multi-Material",
             "Hazardous / Special",
             "Uncertain / Other"
           ]
+        },
+        "subCategory": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "organicFraction": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "wasteNature": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["organic", "inorganic", "mixed", "uncertain"]
+        },
+        "categoryRationale": {
+          "type": "string",
+          "maxLength": 1000
         },
         "resinCode": {
           "type": "string",
@@ -92,6 +119,9 @@
           "type": "string",
           "maxLength": 16,
           "enum": ["high", "medium", "low"]
+        },
+        "confidenceScore": {
+          "type": "number"
         },
         "summary": {
           "type": "string",
@@ -103,6 +133,9 @@
           "minLength": 1,
           "maxLength": 1000
         },
+        "physicalChemicalProperties": {
+          "type": "array"
+        },
         "environmentalConsequences": {
           "type": "string",
           "minLength": 1,
@@ -112,6 +145,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 600
+        },
+        "compostingSuitability": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "recyclingOrReuseOptions": {
+          "type": "array"
         },
         "recommendedAction": {
           "type": "string",
@@ -242,6 +282,24 @@
         "updatedAt"
       ]
     },
+    "WasteReportVote": {
+      "title": "WasteReportVote",
+      "description": "Per-user deduplicated upvote marker for WasteWatch community reports.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
     "ResearchRecord": {
       "title": "ResearchRecord",
       "description": "Scientific Research Laboratory and School Waste-Audit investigation record.",
@@ -365,6 +423,12 @@
         "$ref": "#/entities/WasteReport"
       },
       "description": "Public community WasteWatch incident reports with geolocation coordinates."
+    },
+    "/wasteReports/{reportId}/votes/{voteUid}": {
+      "schema": {
+        "$ref": "#/entities/WasteReportVote"
+      },
+      "description": "Per-user deduplicated upvote markers enforcing one upvote per verified user."
     },
     "/researchRecords/{recordId}": {
       "schema": {

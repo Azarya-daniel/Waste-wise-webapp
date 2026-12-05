@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// WasteWise stores WasteWatch report images as size-bounded JPEG data URLs in Firestore
+// rather than Firebase Storage. Lock all Firebase Storage paths by default.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

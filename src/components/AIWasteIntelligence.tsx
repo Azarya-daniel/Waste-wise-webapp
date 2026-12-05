@@ -21,10 +21,25 @@ import {
   Loader2,
   RotateCcw,
   X,
+  Leaf,
+  Sprout,
+  Clock,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { postApiJson } from '../lib/apiClient';
-import { validateAndNormalizeWasteAnalysis } from '../lib/wasteAnalysisSchema';
+import {
+  ApiRequestError,
+  getRemainingClientQuotaCooldownSeconds,
+  postApiJson,
+} from '../lib/apiClient';
+import {
+  encodeCanvasToJpegBlobUnderLimit,
+  isSupportedFileMetadata,
+  processImageForAnalysis,
+} from '../lib/imageProcessor';
+import {
+  normalizeWasteCategory,
+  validateAndNormalizeWasteAnalysis,
+} from '../lib/wasteAnalysisSchema';
 import type {
   ChatMessage,
   SavedScanRecord,
@@ -57,124 +72,6 @@ const LAB_SPECIMENS = [
   },
 ];
 
-const MAX_UPLOAD_BASE64_CHARS = 1_600_000;
-
-function encodeCanvasUnderLimit(canvas: HTMLCanvasElement): {
-  base64: string;
-  dataUrl: string;
-} {
-  const qualities = [0.85, 0.72, 0.58];
-  let bestDataUrl = '';
-  let bestBase64 = '';
-
-  for (const quality of qualities) {
-    const dataUrl = canvas.toDataURL('image/jpeg', quality);
-    const base64 = dataUrl.split(',')[1] || '';
-    bestDataUrl = dataUrl;
-    bestBase64 = base64;
-    if (base64.length <= MAX_UPLOAD_BASE64_CHARS) {
-      return { base64, dataUrl };
-    }
-  }
-
-  return { base64: bestBase64, dataUrl: bestDataUrl };
-}
-
-async function decodeBlobToImageSource(blob: Blob): Promise<{
-  width: number;
-  height: number;
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
-  cleanup: () => void;
-}> {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      const bitmap = await createImageBitmap(blob);
-      return {
-        width: bitmap.width,
-        height: bitmap.height,
-        draw: (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h),
-        cleanup: () => bitmap.close(),
-      };
-    } catch {
-      // Fall back to HTMLImageElement decoding below
-    }
-  }
-
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(blob);
-    img.onload = () => {
-      resolve({
-        width: img.naturalWidth || img.width,
-        height: img.naturalHeight || img.height,
-        draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h),
-        cleanup: () => URL.revokeObjectURL(objectUrl),
-      });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(
-        new Error(
-          'Could not decode this image in your browser. Please use a JPEG, PNG, or WEBP photograph.'
-        )
-      );
-    };
-    img.src = objectUrl;
-  });
-}
-
-async function resizeImageToBase64(
-  blob: Blob,
-  maxDim = 1280
-): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
-  const source = await decodeBlobToImageSource(blob);
-  try {
-    let { width, height } = source;
-    if (!width || !height) {
-      throw new Error('Selected image has invalid dimensions.');
-    }
-    if (width > maxDim || height > maxDim) {
-      const ratio = Math.min(maxDim / width, maxDim / height);
-      width = Math.max(1, Math.round(width * ratio));
-      height = Math.max(1, Math.round(height * ratio));
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Could not initialize image canvas.');
-    }
-    source.draw(ctx, width, height);
-
-    let encoded = encodeCanvasUnderLimit(canvas);
-    if (encoded.base64.length > MAX_UPLOAD_BASE64_CHARS && (width > 960 || height > 960)) {
-      const ratio = Math.min(960 / width, 960 / height);
-      const smallerCanvas = document.createElement('canvas');
-      smallerCanvas.width = Math.max(1, Math.round(width * ratio));
-      smallerCanvas.height = Math.max(1, Math.round(height * ratio));
-      const smallCtx = smallerCanvas.getContext('2d');
-      if (smallCtx) {
-        smallCtx.drawImage(canvas, 0, 0, smallerCanvas.width, smallerCanvas.height);
-        encoded = encodeCanvasUnderLimit(smallerCanvas);
-      }
-    }
-
-    if (!encoded.base64) {
-      throw new Error('Failed to encode image for upload.');
-    }
-
-    return {
-      base64: encoded.base64,
-      mimeType: 'image/jpeg',
-      previewUrl: encoded.dataUrl,
-    };
-  } finally {
-    source.cleanup();
-  }
-}
-
 export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   user,
   onSignIn,
@@ -184,12 +81,19 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('image/jpeg');
+  const [imageNotice, setImageNotice] = useState<string | null>(null);
   const [userContext, setUserContext] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authPromptRequired, setAuthPromptRequired] = useState(false);
+  const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(() =>
+    getRemainingClientQuotaCooldownSeconds()
+  );
   const [analysis, setAnalysis] = useState<WasteAnalysisResult | null>(null);
   const [savedScanId, setSavedScanId] = useState<string | null>(null);
   const [savingScan, setSavingScan] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Follow-up scientific chat
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
@@ -206,6 +110,40 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const analyzingLockRef = useRef(false);
+  const savingScanLockRef = useRef(false);
+  const chatLockRef = useRef(false);
+  const lastAnalyzedKeyRef = useRef<string | null>(null);
+  const analysisRef = useRef<WasteAnalysisResult | null>(null);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    analysisRef.current = analysis;
+  }, [analysis]);
+
+  useEffect(() => {
+    if (user) {
+      setAuthPromptRequired(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) {
+      setRateLimitMessage(null);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => {
+        if (prev <= 1) {
+          setRateLimitMessage(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   useEffect(() => {
     if (!user) {
@@ -253,6 +191,8 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
 
   useEffect(() => {
     return () => {
+      scanAbortRef.current?.abort();
+      chatAbortRef.current?.abort();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
@@ -269,10 +209,56 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     }
   }, [cameraOpen]);
 
+  const buildScanKey = useCallback(
+    (b64: string, mime: string, contextText: string) =>
+      `${mime}:${b64.length}:${b64.slice(0, 64)}:${b64.slice(-64)}:${contextText.trim()}`,
+    []
+  );
+
   const runAnalysis = useCallback(
     async (b64: string, mime: string, contextText: string) => {
+      if (analyzingLockRef.current) {
+        return;
+      }
+
+      if (!user) {
+        setAuthPromptRequired(true);
+        setError(
+          'Please sign in with Google to analyze uploaded photographs with Gemini AI.'
+        );
+        return;
+      }
+
+      const activeCooldown = getRemainingClientQuotaCooldownSeconds();
+      if (activeCooldown > 0) {
+        setCooldownSeconds(activeCooldown);
+        setRateLimitMessage(
+          `AI analysis is temporarily unavailable due to usage limits. Please wait ${activeCooldown} seconds before trying again.`
+        );
+        return;
+      }
+
+      const scanKey = buildScanKey(b64, mime, contextText);
+      if (
+        lastAnalyzedKeyRef.current === scanKey &&
+        analysisRef.current !== null
+      ) {
+        setImageNotice(
+          'Already showing the analysis for this specimen and observation notes. Edit notes or select a new image to run another scan.'
+        );
+        return;
+      }
+
+      analyzingLockRef.current = true;
+      scanAbortRef.current?.abort();
+      const controller = new AbortController();
+      scanAbortRef.current = controller;
+
       setAnalyzing(true);
       setError(null);
+      setAuthPromptRequired(false);
+      setSaveError(null);
+      setRateLimitMessage(null);
       setAnalysis(null);
       setSavedScanId(null);
       setChatHistory([]);
@@ -286,7 +272,8 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
             mimeType: mime,
             userContext: contextText,
           },
-          'material analysis'
+          'material analysis',
+          { signal: controller.signal }
         );
 
         const validated = validateAndNormalizeWasteAnalysis(data?.analysis);
@@ -294,34 +281,86 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
           throw new Error(validated.error);
         }
 
+        lastAnalyzedKeyRef.current = scanKey;
         setAnalysis(validated.data);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Unable to analyze specimen.'
-        );
+        if (err instanceof ApiRequestError && err.status === 499) {
+          return;
+        }
+        if (
+          err instanceof ApiRequestError &&
+          (err.status === 401 || err.source === 'auth')
+        ) {
+          setAuthPromptRequired(true);
+          setError(err.message);
+        } else if (
+          err instanceof ApiRequestError &&
+          (err.status === 429 ||
+            err.source === 'quota' ||
+            err.source === 'rate-limit')
+        ) {
+          const waitSec =
+            err.retryAfterSeconds ??
+            (getRemainingClientQuotaCooldownSeconds() || 30);
+          setCooldownSeconds(waitSec);
+          setRateLimitMessage(
+            err.message ||
+              `AI analysis is temporarily unavailable due to usage limits. Please wait ${waitSec} seconds before trying again.`
+          );
+          setError(null);
+        } else {
+          setError(
+            err instanceof Error ? err.message : 'Unable to analyze specimen.'
+          );
+        }
       } finally {
+        analyzingLockRef.current = false;
         setAnalyzing(false);
       }
     },
-    []
+    [buildScanKey, user]
   );
 
   const handleLoadSpecimenUrl = useCallback(
     async (url: string, label: string) => {
+      if (analyzingLockRef.current) return;
+      const activeCooldown = getRemainingClientQuotaCooldownSeconds();
+      if (activeCooldown > 0) {
+        setCooldownSeconds(activeCooldown);
+        setRateLimitMessage(
+          `AI analysis is temporarily unavailable due to usage limits. Please wait ${activeCooldown} seconds before trying again.`
+        );
+        return;
+      }
       try {
         setError(null);
+        setImageNotice(null);
         const resp = await fetch(url);
         if (!resp.ok) throw new Error('Could not load specimen photo.');
         const blob = await resp.blob();
-        const resized = await resizeImageToBase64(blob);
-        setPreviewUrl(resized.previewUrl);
-        setImageBase64(resized.base64);
-        setMimeType(resized.mimeType);
-        setUserContext(`Lab specimen: ${label}`);
+        const processed = await processImageForAnalysis(blob, url);
+        const specimenContext = `Lab specimen: ${label}`;
+        const scanKey = buildScanKey(
+          processed.base64,
+          processed.mimeType,
+          specimenContext
+        );
+        if (
+          lastAnalyzedKeyRef.current === scanKey &&
+          analysisRef.current !== null
+        ) {
+          setImageNotice(`Already displaying analysis for ${label}.`);
+          return;
+        }
+        setPreviewUrl(processed.previewUrl);
+        setImageBase64(processed.base64);
+        setMimeType(processed.mimeType);
+        setImageNotice(processed.notice ?? null);
+        setUserContext(specimenContext);
         await runAnalysis(
-          resized.base64,
-          resized.mimeType,
-          `Lab specimen: ${label}`
+          processed.base64,
+          processed.mimeType,
+          specimenContext
         );
       } catch (err) {
         setError(
@@ -329,7 +368,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         );
       }
     },
-    [runAnalysis]
+    [buildScanKey, runAnalysis]
   );
 
   useEffect(() => {
@@ -341,22 +380,36 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   }, [pendingSpecimen, onClearPendingSpecimen, handleLoadSpecimenUrl]);
 
   const handleFileSelected = async (file: File) => {
+    if (analyzingLockRef.current) return;
     setError(null);
-    const hasExplicitNonImageMime =
-      file.type.length > 0 && !file.type.startsWith('image/');
-    const hasImageExtension = /\.(jpe?g|png|webp|gif|heic|heif|bmp|avif)$/i.test(
-      file.name || ''
-    );
-    if (hasExplicitNonImageMime && !hasImageExtension) {
-      setError('Please select a valid image file (JPEG, PNG, WEBP, or GIF).');
+    setImageNotice(null);
+    if (!isSupportedFileMetadata(file)) {
+      setError(
+        'Please select a valid image file (JPG, JPEG, JFIF, PNG, WEBP, or GIF).'
+      );
       return;
     }
     try {
-      const resized = await resizeImageToBase64(file);
-      setPreviewUrl(resized.previewUrl);
-      setImageBase64(resized.base64);
-      setMimeType(resized.mimeType);
-      await runAnalysis(resized.base64, resized.mimeType, userContext);
+      const processed = await processImageForAnalysis(file, file.name);
+      const scanKey = buildScanKey(
+        processed.base64,
+        processed.mimeType,
+        userContext
+      );
+      setPreviewUrl(processed.previewUrl);
+      setImageBase64(processed.base64);
+      setMimeType(processed.mimeType);
+      if (
+        lastAnalyzedKeyRef.current === scanKey &&
+        analysisRef.current !== null
+      ) {
+        setImageNotice(
+          'This image matches your active scan result. Edit observation notes or choose another photo for a new scan.'
+        );
+        return;
+      }
+      setImageNotice(processed.notice ?? null);
+      await runAnalysis(processed.base64, processed.mimeType, userContext);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not process image file.'
@@ -413,87 +466,169 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, width, height);
     stopCamera();
-    const { base64, dataUrl } = encodeCanvasUnderLimit(canvas);
-    setPreviewUrl(dataUrl);
-    setImageBase64(base64);
-    setMimeType('image/jpeg');
-    await runAnalysis(base64, 'image/jpeg', userContext);
+    try {
+      const { base64, dataUrl } = await encodeCanvasToJpegBlobUnderLimit(canvas);
+      setPreviewUrl(dataUrl);
+      setImageBase64(base64);
+      setMimeType('image/jpeg');
+      setImageNotice(null);
+      await runAnalysis(base64, 'image/jpeg', userContext);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to process captured photo.'
+      );
+    }
   };
 
   const handleSaveScan = async () => {
+    if (savingScanLockRef.current) return;
     if (!user) {
       onSignIn();
       return;
     }
-    if (!analysis || savingScan) return;
+    if (!analysis || savedScanId) return;
+
+    savingScanLockRef.current = true;
     setSavingScan(true);
+    setSaveError(null);
+
+    const boundedProps = analysis.physicalChemicalProperties
+      .slice(0, 10)
+      .map((item) => ({
+        property: item.property.slice(0, 100),
+        value: item.value.slice(0, 200),
+      }));
+    const boundedOptions = analysis.recyclingOrReuseOptions
+      .slice(0, 10)
+      .map((opt) => opt.slice(0, 300));
+
     try {
       const ref = await addDoc(collection(db, 'scans'), {
         uid: user.uid,
         objectName: analysis.objectName.slice(0, 140),
         material: analysis.material.slice(0, 140),
         wasteCategory: analysis.wasteCategory,
+        subCategory: analysis.subCategory.slice(0, 160),
+        organicFraction: analysis.organicFraction.slice(0, 300),
+        wasteNature: analysis.wasteNature,
+        categoryRationale: analysis.categoryRationale.slice(0, 1000),
         resinCode: (analysis.resinCode || 'N/A').slice(0, 20),
         confidence: analysis.confidence,
+        confidenceScore: Math.max(0, Math.min(100, Math.round(analysis.confidenceScore))),
         summary: analysis.summary.slice(0, 1000),
         composition: analysis.composition.slice(0, 1000),
+        physicalChemicalProperties: boundedProps,
         environmentalConsequences: analysis.environmentalConsequences.slice(
           0,
           1000
         ),
         biodegradability: analysis.biodegradability.slice(0, 600),
+        compostingSuitability: analysis.compostingSuitability.slice(0, 800),
+        recyclingOrReuseOptions: boundedOptions,
         recommendedAction: analysis.recommendedAction.slice(0, 800),
         uncertaintyNotes: analysis.uncertaintyNotes.slice(0, 600),
         createdAt: serverTimestamp(),
       });
       setSavedScanId(ref.id);
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'scans');
+      try {
+        handleFirestoreError(err, OperationType.CREATE, 'scans');
+      } catch {
+        setSaveError(
+          'Could not save scan to your Firestore archive. Please confirm you are signed in with a verified Google account.'
+        );
+      }
     } finally {
+      savingScanLockRef.current = false;
       setSavingScan(false);
     }
   };
 
   const handleDeleteSavedScan = async (id: string) => {
+    setSaveError(null);
     try {
       await deleteDoc(doc(db, 'scans', id));
+      if (savedScanId === id) {
+        setSavedScanId(null);
+      }
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `scans/${id}`);
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `scans/${id}`);
+      } catch {
+        setSaveError('Unable to delete archived scan record.');
+      }
     }
   };
 
   const handleLoadHistoryRecord = (rec: SavedScanRecord) => {
     setPreviewUrl(null);
     setImageBase64(null);
+    setError(null);
+    setSaveError(null);
     setSavedScanId(rec.id);
-    setAnalysis({
+    const normalized = validateAndNormalizeWasteAnalysis({
       objectName: rec.objectName,
       material: rec.material,
       wasteCategory: rec.wasteCategory,
+      subCategory: rec.subCategory,
+      organicFraction: rec.organicFraction,
+      wasteNature: rec.wasteNature,
+      categoryRationale: rec.categoryRationale,
       resinCode: rec.resinCode,
       confidence: rec.confidence,
-      confidenceScore: rec.confidence === 'high' ? 90 : rec.confidence === 'medium' ? 68 : 42,
+      confidenceScore:
+        typeof rec.confidenceScore === 'number'
+          ? rec.confidenceScore
+          : rec.confidence === 'high'
+          ? 90
+          : rec.confidence === 'medium'
+          ? 68
+          : 42,
       summary: rec.summary,
       composition: rec.composition,
-      physicalChemicalProperties: [],
+      physicalChemicalProperties: rec.physicalChemicalProperties ?? [],
       environmentalConsequences: rec.environmentalConsequences,
       biodegradability: rec.biodegradability,
-      recyclingOrReuseOptions: [],
+      compostingSuitability: rec.compostingSuitability,
+      recyclingOrReuseOptions: rec.recyclingOrReuseOptions ?? [],
       recommendedAction: rec.recommendedAction,
       uncertaintyNotes: rec.uncertaintyNotes,
     });
+    if (normalized.ok) {
+      setAnalysis(normalized.data);
+    }
     setChatHistory([]);
   };
 
   const handleSendChat = async (question?: string) => {
     const text = (question ?? chatInput).trim();
-    if (!text || !analysis || chatLoading) return;
+    if (!text || !analysis || chatLockRef.current) return;
+    if (!user) {
+      setChatError('Please sign in with Google to ask follow-up scientific questions.');
+      onSignIn();
+      return;
+    }
+
+    const activeCooldown = getRemainingClientQuotaCooldownSeconds();
+    if (activeCooldown > 0) {
+      setCooldownSeconds(activeCooldown);
+      setChatError(
+        `AI assistant is temporarily unavailable due to usage limits. Please wait ${activeCooldown}s before trying again.`
+      );
+      return;
+    }
     if (!question) setChatInput('');
 
+    const previousHistory = chatHistory;
     const nextHistory: ChatMessage[] = [
-      ...chatHistory,
+      ...previousHistory,
       { role: 'user', text },
     ];
+    chatLockRef.current = true;
+    chatAbortRef.current?.abort();
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
+
     setChatHistory(nextHistory);
     setChatLoading(true);
     setChatError(null);
@@ -503,10 +638,11 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         '/api/waste-chat',
         {
           materialContext: analysis,
-          history: chatHistory,
+          history: previousHistory,
           message: text,
         },
-        'follow-up question'
+        'follow-up question',
+        { signal: controller.signal }
       );
       if (typeof data?.reply !== 'string' || !data.reply.trim()) {
         throw new Error('AI assistant returned an empty reply.');
@@ -516,10 +652,34 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         { role: 'model', text: data.reply },
       ]);
     } catch (err) {
-      setChatError(
-        err instanceof Error ? err.message : 'Unable to reach AI assistant.'
-      );
+      setChatHistory(previousHistory);
+      if (!question) {
+        setChatInput(text);
+      }
+      if (err instanceof ApiRequestError && err.status === 499) {
+        return;
+      }
+      if (
+        err instanceof ApiRequestError &&
+        (err.status === 429 ||
+          err.source === 'quota' ||
+          err.source === 'rate-limit')
+      ) {
+        const waitSec =
+          err.retryAfterSeconds ??
+          (getRemainingClientQuotaCooldownSeconds() || 30);
+        setCooldownSeconds(waitSec);
+        setChatError(
+          err.message ||
+            `AI assistant is temporarily unavailable due to usage limits. Please wait ${waitSec}s before trying again.`
+        );
+      } else {
+        setChatError(
+          err instanceof Error ? err.message : 'Unable to reach AI assistant.'
+        );
+      }
     } finally {
+      chatLockRef.current = false;
       setChatLoading(false);
     }
   };
@@ -588,14 +748,18 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     {imageBase64 && (
                       <button
                         type="button"
-                        disabled={analyzing}
+                        disabled={analyzing || cooldownSeconds > 0}
                         onClick={() =>
                           void runAnalysis(imageBase64, mimeType, userContext)
                         }
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 rounded-md cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        Re-Analyze
+                        {cooldownSeconds > 0
+                          ? `Wait ${cooldownSeconds}s`
+                          : analysis
+                          ? 'Re-Analyze'
+                          : 'Analyze Specimen'}
                       </button>
                     )}
                   </div>
@@ -607,7 +771,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     Drop specimen photo here
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    JPEG, PNG, WEBP, or GIF
+                    JPG, JPEG, JFIF, PNG, WEBP, or GIF
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <button
@@ -633,7 +797,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept=".jfif,.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif,image/jfif,image/pjpeg,image/*"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -642,6 +806,12 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 }}
               />
             </div>
+
+            {imageNotice && (
+              <p className="mt-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                {imageNotice}
+              </p>
+            )}
 
             {/* Optional field observation */}
             <div className="mt-4">
@@ -671,7 +841,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                   <button
                     key={spec.label}
                     type="button"
-                    disabled={analyzing}
+                    disabled={analyzing || cooldownSeconds > 0}
                     onClick={() =>
                       void handleLoadSpecimenUrl(spec.url, spec.label)
                     }
@@ -730,7 +900,12 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                         {item.objectName}
                       </div>
                       <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                        {item.wasteCategory} · {item.resinCode}
+                        {normalizeWasteCategory(item.wasteCategory)}
+                        {item.resinCode && item.resinCode !== 'N/A'
+                          ? ` · ${item.resinCode}`
+                          : item.subCategory
+                          ? ` · ${item.subCategory}`
+                          : ''}
                       </div>
                     </button>
                     <button
@@ -750,13 +925,52 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
 
         {/* Right Column: Scientific Report + Follow-up Chat */}
         <div className="lg:col-span-8 space-y-6">
-          {error && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start gap-3 text-rose-900">
-              <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 mt-0.5" />
+          {(rateLimitMessage || cooldownSeconds > 0) && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-amber-950">
+              <Clock className="w-5 h-5 shrink-0 text-amber-700 mt-0.5" />
               <div className="text-sm">
-                <p className="font-semibold">Analysis Error</p>
-                <p className="mt-1 text-rose-800">{error}</p>
+                <p className="font-semibold">
+                  AI Analysis Temporarily Unavailable (Usage Limit)
+                </p>
+                <p className="mt-1 text-amber-900">
+                  {rateLimitMessage ||
+                    'AI analysis is temporarily unavailable due to usage limits.'}
+                </p>
+                {cooldownSeconds > 0 && (
+                  <p className="mt-1.5 text-xs font-mono text-amber-800 tabular-nums">
+                    Retry available in {cooldownSeconds}s
+                  </p>
+                )}
               </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start justify-between gap-3 text-rose-900">
+              <div className="flex items-start gap-3 text-sm">
+                <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 mt-0.5" />
+                <div>
+                  <p className="font-semibold">
+                    {authPromptRequired ? 'Sign-In Required' : 'Analysis Error'}
+                  </p>
+                  <p className="mt-1 text-rose-800">{error}</p>
+                </div>
+              </div>
+              {authPromptRequired && !user && (
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="px-3.5 py-2 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Sign In with Google
+                </button>
+              )}
+            </div>
+          )}
+
+          {saveError && (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-800">
+              {saveError}
             </div>
           )}
 
@@ -773,7 +987,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
             </div>
           )}
 
-          {!analyzing && !analysis && !error && (
+          {!analyzing && !analysis && !error && !rateLimitMessage && (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
               <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
                 Ready for Specimen Input
@@ -798,7 +1012,11 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-300">
                       <span>{analysis.wasteCategory}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{analysis.resinCode || 'N/A'}</span>
+                      <span>
+                        {analysis.resinCode && analysis.resinCode !== 'N/A'
+                          ? analysis.resinCode
+                          : analysis.subCategory}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">
                         {analysis.confidenceScore}% Visual Evidence
@@ -808,11 +1026,21 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                       {analysis.objectName}
                     </h2>
                     <p className="text-sm text-slate-300 mt-1">
-                      Primary Material: <strong className="text-white">{analysis.material}</strong>
+                      Primary Material:{' '}
+                      <strong className="text-white">{analysis.material}</strong>
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    {(analysis.wasteNature === 'organic' ||
+                      analysis.wasteCategory ===
+                        'Organic / Biodegradable Waste') && (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border bg-emerald-500/20 border-emerald-400/60 text-emerald-200">
+                        <Leaf className="w-3.5 h-3.5" />
+                        Organic / Biodegradable
+                      </span>
+                    )}
+
                     <span
                       className={`inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border ${
                         analysis.confidence === 'high'
@@ -847,6 +1075,36 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 </div>
 
                 <div className="p-6 space-y-6">
+                  {(analysis.wasteNature === 'organic' ||
+                    analysis.wasteCategory === 'Organic / Biodegradable Waste' ||
+                    analysis.wasteNature === 'mixed') && (
+                    <div
+                      className={`p-4 rounded-lg border flex items-start gap-3 ${
+                        analysis.wasteNature === 'mixed'
+                          ? 'bg-amber-50/70 border-amber-200 text-amber-950'
+                          : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                      }`}
+                    >
+                      <Sprout
+                        className={`w-5 h-5 shrink-0 mt-0.5 ${
+                          analysis.wasteNature === 'mixed'
+                            ? 'text-amber-700'
+                            : 'text-emerald-700'
+                        }`}
+                      />
+                      <div className="text-xs sm:text-sm space-y-1">
+                        <p className="font-semibold">
+                          {analysis.wasteNature === 'mixed'
+                            ? 'Mixed Waste Stream Detected (Organic + Non-Organic)'
+                            : `Organic / Biodegradable Stream · ${analysis.subCategory}`}
+                        </p>
+                        <p className="leading-relaxed opacity-90">
+                          <strong>Fraction:</strong> {analysis.organicFraction}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
                       Executive Summary
@@ -854,6 +1112,30 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
                       {analysis.summary}
                     </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                    <div>
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                        Classification Rationale ({analysis.wasteNature.toUpperCase()})
+                      </h3>
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {analysis.categoryRationale}
+                      </p>
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                        Subcategory &amp; Biodegradable Fraction
+                      </h3>
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        <strong className="text-[#0B192C]">
+                          {analysis.subCategory}
+                        </strong>
+                        <span className="block mt-1 text-slate-600">
+                          {analysis.organicFraction}
+                        </span>
+                      </p>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
@@ -918,6 +1200,15 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     </div>
                   </div>
 
+                  <div className="pt-4 border-t border-slate-100">
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-1.5">
+                      Composting &amp; Biological Treatment Suitability
+                    </h3>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {analysis.compostingSuitability}
+                    </p>
+                  </div>
+
                   {analysis.recyclingOrReuseOptions.length > 0 && (
                     <div className="pt-4 border-t border-slate-100">
                       <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-2.5">
@@ -965,16 +1256,25 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 {/* Starter questions */}
                 {chatHistory.length === 0 && (
                   <div className="flex flex-wrap gap-2 mb-4">
-                    {[
-                      'How is this material separated in a Material Recovery Facility?',
-                      'What happens chemically if this is incinerated vs. landfilled?',
-                      'Why do food residues or labels interfere with recycling?',
-                    ].map((q) => (
+                    {(analysis.wasteNature === 'organic' ||
+                    analysis.wasteCategory === 'Organic / Biodegradable Waste'
+                      ? [
+                          'Should this go into home compost, Bokashi, or municipal green bin?',
+                          'What is the C:N balance and methane risk if landfilled?',
+                          'Are there hidden coatings, stickers, or odors I should manage first?',
+                        ]
+                      : [
+                          'How is this material separated in a Material Recovery Facility?',
+                          'What happens chemically if this is incinerated vs. landfilled?',
+                          'Why do food residues or labels interfere with recycling?',
+                        ]
+                    ).map((q) => (
                       <button
                         key={q}
                         type="button"
+                        disabled={chatLoading || cooldownSeconds > 0}
                         onClick={() => void handleSendChat(q)}
-                        className="text-left text-xs px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-md text-[#0B192C] transition-colors cursor-pointer"
+                        className="text-left text-xs px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-md text-[#0B192C] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {q}
                       </button>
@@ -1028,11 +1328,15 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                   />
                   <button
                     type="submit"
-                    disabled={chatLoading || chatInput.trim().length === 0}
+                    disabled={
+                      chatLoading ||
+                      cooldownSeconds > 0 ||
+                      chatInput.trim().length === 0
+                    }
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Send className="w-4 h-4" />
-                    Ask AI
+                    {cooldownSeconds > 0 ? `Wait ${cooldownSeconds}s` : 'Ask AI'}
                   </button>
                 </form>
               </div>

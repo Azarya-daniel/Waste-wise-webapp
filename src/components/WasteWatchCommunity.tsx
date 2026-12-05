@@ -1,12 +1,14 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { User } from 'firebase/auth';
 import {
   addDoc,
   collection,
   deleteDoc,
   doc,
+  getDoc,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   MapPin,
@@ -20,6 +22,10 @@ import {
   Calendar,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  detectImageFormatFromBytes,
+  isSupportedFileMetadata,
+} from '../lib/imageProcessor';
 import {
   WasteWatchMap,
   formatReportTimestamp,
@@ -36,6 +42,7 @@ import type {
 
 interface WasteWatchCommunityProps {
   user: User | null;
+  isAdmin?: boolean;
   onSignIn: () => void;
   reports: WasteReportRecord[];
 }
@@ -61,6 +68,19 @@ const SEVERITIES: ReportSeverity[] = ['Low', 'Moderate', 'High'];
 const MAX_REPORT_PHOTO_DATA_URL_CHARS = 210000;
 
 async function compressPhotoForReport(file: File): Promise<string> {
+  if (!isSupportedFileMetadata(file)) {
+    throw new Error(
+      'Unsupported image file. Please select a JPG, JPEG, JFIF, PNG, or WEBP photo.'
+    );
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const detected = detectImageFormatFromBytes(bytes);
+  if (!detected) {
+    throw new Error(
+      'Selected file bytes do not match a valid JPEG, PNG, WEBP, or GIF image.'
+    );
+  }
+
   const decodeSource = async (): Promise<{
     width: number;
     height: number;
@@ -69,7 +89,9 @@ async function compressPhotoForReport(file: File): Promise<string> {
   }> => {
     if (typeof createImageBitmap === 'function') {
       try {
-        const bitmap = await createImageBitmap(file);
+        const bitmap = await createImageBitmap(file, {
+          imageOrientation: 'from-image',
+        });
         return {
           width: bitmap.width,
           height: bitmap.height,
@@ -119,6 +141,8 @@ async function compressPhotoForReport(file: File): Promise<string> {
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas unavailable');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
       source.draw(ctx, width, height);
 
       for (const quality of qualitySteps) {
@@ -139,6 +163,7 @@ async function compressPhotoForReport(file: File): Promise<string> {
 
 export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
   user,
+  isAdmin = false,
   onSignIn,
   reports,
 }) => {
@@ -147,6 +172,9 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [focusCommand, setFocusCommand] = useState<MapFocusCommand | null>(null);
+  const [votedReportIds, setVotedReportIds] = useState<Set<string>>(() => new Set());
+  const [upvotingId, setUpvotingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Submission form state (coordinates remain unset until user clicks map, uses GPS, or enters manually)
   const [title, setTitle] = useState('');
@@ -165,6 +193,8 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
   } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const submittingLockRef = useRef(false);
+  const upvotingLockRef = useRef<Set<string>>(new Set());
 
   const selectedLocation = useMemo<MapCoordinates | null>(() => {
     if (latInput.trim() === '' || lngInput.trim() === '') return null;
@@ -289,6 +319,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
 
   const handleCreateReport = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingLockRef.current) return;
     if (!user) {
       onSignIn();
       return;
@@ -319,6 +350,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
       return;
     }
 
+    submittingLockRef.current = true;
     setSubmitting(true);
     try {
       await addDoc(collection(db, 'wasteReports'), {
@@ -348,8 +380,15 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
       setLocationMessage(null);
       setFormSuccess('Observation logged to the WasteWatch Community map.');
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'wasteReports');
+      try {
+        handleFirestoreError(err, OperationType.CREATE, 'wasteReports');
+      } catch {
+        setFormError(
+          'Unable to publish observation. Verify your account email is verified and all fields are valid.'
+        );
+      }
     } finally {
+      submittingLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -359,34 +398,73 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
       onSignIn();
       return;
     }
+    if (votedReportIds.has(rep.id) || upvotingLockRef.current.has(rep.id)) {
+      return;
+    }
+
+    setActionError(null);
+    upvotingLockRef.current.add(rep.id);
+    setUpvotingId(rep.id);
+
     try {
-      await updateDoc(doc(db, 'wasteReports', rep.id), {
+      const voteRef = doc(db, 'wasteReports', rep.id, 'votes', user.uid);
+      const existingVote = await getDoc(voteRef);
+      if (existingVote.exists()) {
+        setVotedReportIds((prev) => new Set(prev).add(rep.id));
+        return;
+      }
+
+      const batch = writeBatch(db);
+      batch.set(voteRef, {
+        uid: user.uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'wasteReports', rep.id), {
         upvotes: rep.upvotes + 1,
         updatedAt: serverTimestamp(),
       });
+      await batch.commit();
+      setVotedReportIds((prev) => new Set(prev).add(rep.id));
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `wasteReports/${rep.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `wasteReports/${rep.id}`);
+      } catch {
+        setActionError('You have already confirmed this spot or lack permission to vote.');
+      }
+    } finally {
+      upvotingLockRef.current.delete(rep.id);
+      setUpvotingId(null);
     }
   };
 
   const handleUpdateStatus = async (rep: WasteReportRecord, nextStatus: ReportStatus) => {
-    if (!user) return;
+    if (!user || !isAdmin) return;
+    setActionError(null);
     try {
       await updateDoc(doc(db, 'wasteReports', rep.id), {
         status: nextStatus,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `wasteReports/${rep.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `wasteReports/${rep.id}`);
+      } catch {
+        setActionError('Only verified moderators can update report moderation statuses.');
+      }
     }
   };
 
   const handleDeleteReport = async (id: string) => {
+    setActionError(null);
     try {
       await deleteDoc(doc(db, 'wasteReports', id));
       if (selectedReportId === id) setSelectedReportId(null);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `wasteReports/${id}`);
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `wasteReports/${id}`);
+      } catch {
+        setActionError('Unable to delete this report.');
+      }
     }
   };
 
@@ -452,6 +530,12 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
           </select>
         </div>
       </div>
+
+      {actionError && (
+        <div className="mb-6 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          {actionError}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left: Interactive Map + Reports Feed */}
@@ -530,6 +614,8 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
             ) : (
               filteredReports.map((rep) => {
                 const isOwner = user?.uid === rep.uid;
+                const canModerate = isAdmin;
+                const hasVoted = votedReportIds.has(rep.id);
                 const hasValidCoords = isValidCoordinates(rep.lat, rep.lng);
                 return (
                   <div
@@ -597,20 +683,25 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                     <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
+                        disabled={hasVoted || upvotingId === rep.id}
                         onClick={() => void handleUpvote(rep)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-[#0B192C] hover:text-emerald-800 rounded-md transition-colors cursor-pointer"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-65 ${
+                          hasVoted
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-slate-100 hover:bg-emerald-50 text-[#0B192C] hover:text-emerald-800'
+                        }`}
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
-                        Confirm Spot (
+                        {hasVoted ? 'Confirmed' : 'Confirm Spot'} (
                         <span className="font-mono tabular-nums">
                           {rep.upvotes}
                         </span>
                         )
                       </button>
 
-                      {isOwner && (
+                      {(isOwner || canModerate) && (
                         <div className="flex items-center gap-2">
-                          {rep.status !== 'Resolved' && (
+                          {canModerate && (
                             <select
                               aria-label="Update report status"
                               value={rep.status}
@@ -814,7 +905,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 {photoDataUrl ? 'Photo Attached (Replace)' : 'Attach Photo'}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept=".jfif,.jpg,.jpeg,.png,.webp,.gif,image/*"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];

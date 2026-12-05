@@ -1,3 +1,40 @@
+import { auth } from './firebase';
+
+export class ApiRequestError extends Error {
+  status?: number;
+  source?: string;
+  retryAfterSeconds?: number;
+
+  constructor(
+    message: string,
+    options?: {
+      status?: number;
+      source?: string;
+      retryAfterSeconds?: number;
+    }
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = options?.status;
+    this.source = options?.source;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
+  }
+}
+
+export interface PostApiOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  requireAuth?: boolean;
+}
+
+const MIN_SCAN_REQUEST_SPACING_MS = 2000;
+const DEFAULT_SCAN_TIMEOUT_MS = 55_000;
+const DEFAULT_API_TIMEOUT_MS = 30_000;
+
+let globalQuotaCooldownUntilMs = 0;
+let lastScanRequestSentAtMs = 0;
+const inFlightRequests = new Map<string, Promise<unknown>>();
+
 function resolveApiUrl(path: string): string {
   const configuredBase = (
     (import.meta.env.VITE_API_BASE_URL as string | undefined) || ''
@@ -10,141 +47,335 @@ function resolveApiUrl(path: string): string {
   return `${configuredBase}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+function parseRetryAfterHeader(headerVal: string | null): number | undefined {
+  if (!headerVal) return undefined;
+  const trimmed = headerVal.trim();
+  const numeric = Number(trimmed);
+  if (Number.isFinite(numeric) && numeric > 0) {
+    return Math.ceil(numeric);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    const diffSec = Math.ceil((dateMs - Date.now()) / 1000);
+    return diffSec > 0 ? diffSec : undefined;
+  }
+  return undefined;
+}
+
+export function getRemainingClientQuotaCooldownSeconds(): number {
+  const remainingMs = globalQuotaCooldownUntilMs - Date.now();
+  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+}
+
+function createLinkedTimeoutController(
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): {
+  signal: AbortSignal;
+  didTimeout: () => boolean;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const timerId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onExternalAbort = () => {
+    controller.abort();
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      window.clearTimeout(timerId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    },
+  };
+}
+
 export async function postApiJson<T>(
   path: string,
   payload: unknown,
-  actionLabel = 'request'
+  actionLabel = 'request',
+  options?: PostApiOptions
 ): Promise<T> {
-  const url = resolveApiUrl(path);
-  let response: Response;
+  const requireAuth = options?.requireAuth ?? true;
+  const currentUser = auth.currentUser;
+  let idToken: string | null = null;
 
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: {
+  if (currentUser) {
+    try {
+      idToken = await currentUser.getIdToken();
+    } catch {
+      throw new ApiRequestError(
+        'Your sign-in session could not be verified. Please sign in again.',
+        { status: 401, source: 'auth' }
+      );
+    }
+  } else if (requireAuth) {
+    throw new ApiRequestError(
+      `Please sign in with Google to run ${actionLabel}.`,
+      { status: 401, source: 'auth' }
+    );
+  }
+
+  const remainingQuotaSec = getRemainingClientQuotaCooldownSeconds();
+  if (remainingQuotaSec > 0) {
+    throw new ApiRequestError(
+      `AI analysis is temporarily unavailable due to usage limits. Please wait ${remainingQuotaSec} seconds before trying again.`,
+      {
+        status: 429,
+        source: 'quota',
+        retryAfterSeconds: remainingQuotaSec,
+      }
+    );
+  }
+
+  const nowMs = Date.now();
+  if (path === '/api/analyze-waste') {
+    const elapsedMs = nowMs - lastScanRequestSentAtMs;
+    if (elapsedMs >= 0 && elapsedMs < MIN_SCAN_REQUEST_SPACING_MS) {
+      const waitSec = Math.max(
+        1,
+        Math.ceil((MIN_SCAN_REQUEST_SPACING_MS - elapsedMs) / 1000)
+      );
+      throw new ApiRequestError(
+        `Please wait ${waitSec}s between image analysis requests.`,
+        {
+          status: 429,
+          source: 'rate-limit',
+          retryAfterSeconds: waitSec,
+        }
+      );
+    }
+  }
+
+  const url = resolveApiUrl(path);
+  const serializedBody = JSON.stringify(payload);
+  const uidScope = currentUser?.uid ?? 'anon';
+  const dedupeKey = `${uidScope}::${url}::${serializedBody}`;
+
+  const existingInFlight = inFlightRequests.get(dedupeKey);
+  if (existingInFlight) {
+    return (await existingInFlight) as T;
+  }
+
+  if (path === '/api/analyze-waste') {
+    lastScanRequestSentAtMs = nowMs;
+  }
+
+  const timeoutMs =
+    options?.timeoutMs ??
+    (path === '/api/analyze-waste'
+      ? DEFAULT_SCAN_TIMEOUT_MS
+      : DEFAULT_API_TIMEOUT_MS);
+
+  const executeFetch = async (): Promise<T> => {
+    const { signal, didTimeout, cleanup } = createLinkedTimeoutController(
+      timeoutMs,
+      options?.signal
+    );
+
+    let response: Response;
+    try {
+      const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch (networkErr) {
-    console.error(`[WasteWise Client] Network error during ${actionLabel}`, {
-      url,
-      message:
-        networkErr instanceof Error ? networkErr.message : String(networkErr),
-    });
-    throw new Error(
-      `Network error: Unable to reach the WasteWise backend for ${actionLabel}. Check your internet connection and try again.`
+      };
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+
+      response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: serializedBody,
+        signal,
+      });
+    } catch (networkErr) {
+      if (didTimeout()) {
+        throw new ApiRequestError(
+          `Request timed out during ${actionLabel}. Please try again.`,
+          { status: 504, source: 'timeout' }
+        );
+      }
+      if (
+        networkErr instanceof DOMException &&
+        networkErr.name === 'AbortError'
+      ) {
+        throw new ApiRequestError(`Request cancelled during ${actionLabel}.`, {
+          status: 499,
+          source: 'validation',
+        });
+      }
+      console.error(`[WasteWise Client] Network error during ${actionLabel}`, {
+        url,
+        message:
+          networkErr instanceof Error ? networkErr.message : String(networkErr),
+      });
+      throw new ApiRequestError(
+        `Network error: Unable to reach the WasteWise backend for ${actionLabel}. Check your internet connection and try again.`
+      );
+    } finally {
+      cleanup();
+    }
+
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    const headerRetryAfter = parseRetryAfterHeader(
+      response.headers.get('Retry-After')
     );
-  }
+    const rawText = await response.text();
+    const trimmed = rawText.trim();
 
-  const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  const rawText = await response.text();
-  const trimmed = rawText.trim();
+    const looksLikeHtml =
+      contentType.includes('text/html') ||
+      trimmed.startsWith('<!doctype') ||
+      trimmed.startsWith('<!DOCTYPE') ||
+      trimmed.startsWith('<html');
 
-  const looksLikeHtml =
-    contentType.includes('text/html') ||
-    trimmed.startsWith('<!doctype') ||
-    trimmed.startsWith('<!DOCTYPE') ||
-    trimmed.startsWith('<html');
+    if (looksLikeHtml) {
+      console.error(`[WasteWise Client] Received HTML instead of JSON from ${url}`, {
+        status: response.status,
+        contentType,
+      });
 
-  // Inspect HTTP status & Content-Type before attempting JSON.parse
-  if (looksLikeHtml) {
-    console.error(`[WasteWise Client] Received HTML instead of JSON from ${url}`, {
-      status: response.status,
-      contentType,
-      snippet: trimmed.slice(0, 160),
-    });
+      if (response.status === 413) {
+        throw new ApiRequestError(
+          'Upload error (HTTP 413): The image payload exceeded the server size limit. Please select a smaller photograph.',
+          { status: 413, source: 'validation' }
+        );
+      }
 
-    if (response.status === 413) {
-      throw new Error(
-        'Upload error (HTTP 413): The image payload exceeded the server size limit. Please select a smaller photograph.'
+      if (response.status === 200 || response.status === 404) {
+        throw new ApiRequestError(
+          `Routing error (HTTP ${response.status}): The API route "${path}" returned an HTML page instead of the backend function.`,
+          { status: response.status, source: 'routing' }
+        );
+      }
+
+      if (response.status === 502 || response.status === 504) {
+        throw new ApiRequestError(
+          `Gateway error (HTTP ${response.status}): The serverless backend timed out or failed to respond during ${actionLabel}. Please try again with a smaller image.`,
+          { status: response.status, source: 'timeout' }
+        );
+      }
+
+      throw new ApiRequestError(
+        `Server routing error (HTTP ${response.status}): Received HTML instead of JSON from "${path}".`,
+        { status: response.status, source: 'routing' }
       );
     }
 
-    if (response.status === 200 || response.status === 404) {
-      throw new Error(
-        `Routing error (HTTP ${response.status}): The API route "${path}" returned an HTML page instead of the backend function. Ensure Cloudflare Pages Functions (functions/api/) are deployed and _routes.json includes "/api/*".`
+    if (!trimmed) {
+      throw new ApiRequestError(
+        `Backend returned an empty response (HTTP ${response.status}) during ${actionLabel}.`,
+        { status: response.status, source: 'upstream' }
       );
     }
 
-    if (response.status === 502 || response.status === 504) {
-      throw new Error(
-        `Gateway error (HTTP ${response.status}): The serverless backend timed out or failed to respond during ${actionLabel}. Please try again with a smaller image.`
+    const isJsonContentType =
+      contentType.includes('application/json') ||
+      contentType.includes('+json');
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      if (response.status === 413) {
+        throw new ApiRequestError(
+          'Upload error (HTTP 413): The uploaded image exceeds the server size limit.',
+          { status: 413, source: 'validation' }
+        );
+      }
+
+      throw new ApiRequestError(
+        `Invalid server response (HTTP ${response.status}, Content-Type: ${
+          contentType || 'unknown'
+        }) during ${actionLabel}. Expected JSON.`,
+        { status: response.status, source: 'parse' }
       );
     }
 
-    throw new Error(
-      `Server routing error (HTTP ${response.status}): Received HTML instead of JSON from "${path}".`
-    );
-  }
+    if (!response.ok) {
+      const errObj =
+        parsed && typeof parsed === 'object'
+          ? (parsed as {
+              error?: unknown;
+              message?: unknown;
+              source?: unknown;
+              retryAfterSeconds?: unknown;
+            })
+          : null;
+      const bodyRetryAfter =
+        typeof errObj?.retryAfterSeconds === 'number' &&
+        Number.isFinite(errObj.retryAfterSeconds) &&
+        errObj.retryAfterSeconds > 0
+          ? Math.ceil(errObj.retryAfterSeconds)
+          : undefined;
+      const retryAfterSeconds = headerRetryAfter ?? bodyRetryAfter;
 
-  if (!trimmed) {
-    console.error(`[WasteWise Client] Empty response body from ${url}`, {
-      status: response.status,
-      contentType,
-    });
-    throw new Error(
-      `Backend returned an empty response (HTTP ${response.status}) during ${actionLabel}.`
-    );
-  }
+      const serverMessage =
+        typeof errObj?.error === 'string' && errObj.error.trim()
+          ? errObj.error.trim()
+          : typeof errObj?.message === 'string' && errObj.message.trim()
+          ? errObj.message.trim()
+          : response.status === 401
+          ? 'Authentication required. Please sign in with Google to continue.'
+          : response.status === 429
+          ? 'AI analysis is temporarily unavailable due to usage limits. Please wait a moment before trying again.'
+          : `Backend error (HTTP ${response.status}) during ${actionLabel}.`;
 
-  const isJsonContentType =
-    contentType.includes('application/json') ||
-    contentType.includes('+json');
+      const errorSource =
+        typeof errObj?.source === 'string' ? errObj.source : 'backend';
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch {
-    console.error(`[WasteWise Client] Non-JSON response from ${url}`, {
-      status: response.status,
-      contentType,
-      isJsonContentType,
-      snippet: trimmed.slice(0, 180),
-    });
+      if (response.status === 429) {
+        const cooldownSeconds = retryAfterSeconds ?? 30;
+        const cooldownUntil = Date.now() + cooldownSeconds * 1000;
+        if (cooldownUntil > globalQuotaCooldownUntilMs) {
+          globalQuotaCooldownUntilMs = cooldownUntil;
+        }
+      }
 
-    if (response.status === 413) {
-      throw new Error(
-        'Upload error (HTTP 413): The uploaded image exceeds the server size limit.'
+      console.error(`[WasteWise Client] API error from ${url}`, {
+        status: response.status,
+        source: errorSource,
+        retryAfterSeconds,
+      });
+      throw new ApiRequestError(serverMessage, {
+        status: response.status,
+        source: errorSource,
+        retryAfterSeconds,
+      });
+    }
+
+    if (!isJsonContentType && typeof parsed !== 'object') {
+      throw new ApiRequestError(
+        `Unexpected response format from backend (${contentType || 'unknown'}).`,
+        { status: response.status, source: 'parse' }
       );
     }
 
-    throw new Error(
-      `Invalid server response (HTTP ${response.status}, Content-Type: ${
-        contentType || 'unknown'
-      }) during ${actionLabel}. Expected JSON.`
-    );
-  }
+    return parsed as T;
+  };
 
-  if (!response.ok) {
-    const errObj =
-      parsed && typeof parsed === 'object'
-        ? (parsed as { error?: unknown; message?: unknown; source?: unknown })
-        : null;
-    const serverMessage =
-      typeof errObj?.error === 'string' && errObj.error.trim()
-        ? errObj.error.trim()
-        : typeof errObj?.message === 'string' && errObj.message.trim()
-        ? errObj.message.trim()
-        : `Backend error (HTTP ${response.status}) during ${actionLabel}.`;
+  const requestPromise = executeFetch().finally(() => {
+    inFlightRequests.delete(dedupeKey);
+  });
+  inFlightRequests.set(dedupeKey, requestPromise);
 
-    const errorSource =
-      typeof errObj?.source === 'string' ? errObj.source : 'backend';
-
-    console.error(`[WasteWise Client] API error from ${url}`, {
-      status: response.status,
-      source: errorSource,
-      serverMessage,
-    });
-    throw new Error(serverMessage);
-  }
-
-  if (!isJsonContentType && typeof parsed !== 'object') {
-    throw new Error(
-      `Unexpected response format from backend (${contentType || 'unknown'}).`
-    );
-  }
-
-  return parsed as T;
+  return await requestPromise;
 }

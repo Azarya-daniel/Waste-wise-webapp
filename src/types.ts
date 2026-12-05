@@ -1,15 +1,21 @@
 import type {
   ConfidenceLevel,
+  LegacyWasteCategory,
   MaterialPropertyItem,
+  ScannerWasteCategory,
   WasteAnalysisResult,
   WasteCategory,
+  WasteNature,
 } from './lib/wasteAnalysisSchema.ts';
 
 export type {
   ConfidenceLevel,
+  LegacyWasteCategory,
   MaterialPropertyItem,
+  ScannerWasteCategory,
   WasteAnalysisResult,
   WasteCategory,
+  WasteNature,
 };
 
 export type WasteSection =
@@ -29,12 +35,20 @@ export interface SavedScanRecord {
   objectName: string;
   material: string;
   wasteCategory: WasteCategory;
+  subCategory?: string;
+  organicFraction?: string;
+  wasteNature?: WasteNature;
+  categoryRationale?: string;
   resinCode: string;
   confidence: 'high' | 'medium' | 'low';
+  confidenceScore?: number;
   summary: string;
   composition: string;
+  physicalChemicalProperties?: MaterialPropertyItem[];
   environmentalConsequences: string;
   biodegradability: string;
+  compostingSuitability?: string;
+  recyclingOrReuseOptions?: string[];
   recommendedAction: string;
   uncertaintyNotes: string;
   createdAt?: unknown;

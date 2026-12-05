@@ -1,46 +1,73 @@
 import { researchReviewRequest } from '../../src/lib/wasteGeminiService.ts';
 import {
+  authorizeAndRateLimitAiPost,
+  corsForbiddenResponse,
   corsPreflightResponse,
   jsonResponse,
   methodNotAllowedResponse,
-  parseRequestJsonBody,
+  resolveCorsHeaders,
   toGeminiRuntimeEnv,
   type PagesContext,
 } from '../_shared/http.ts';
 
-export function onRequestOptions(): Response {
-  return corsPreflightResponse();
+export function onRequestOptions(context: PagesContext): Response {
+  return corsPreflightResponse(context.request, context.env);
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
-  const parsedBody = await parseRequestJsonBody(context.request);
-  if (!parsedBody.ok) {
-    return parsedBody.response;
+  const guard = await authorizeAndRateLimitAiPost(context, 'research-review');
+  if (!guard.ok) {
+    return guard.response;
   }
 
   try {
     const result = await researchReviewRequest(
-      parsedBody.body,
-      toGeminiRuntimeEnv(context.env)
+      guard.body,
+      toGeminiRuntimeEnv(context.env),
+      guard.user.uid
     );
     if (!result.ok) {
-      return jsonResponse(result.status, {
-        error: result.error,
-        source: result.source,
-      });
+      return jsonResponse(
+        result.status,
+        {
+          error: result.error,
+          source: result.source,
+          ...(result.retryAfterSeconds
+            ? { retryAfterSeconds: result.retryAfterSeconds }
+            : {}),
+        },
+        result.retryAfterSeconds
+          ? {
+              ...guard.responseHeaders,
+              'Retry-After': String(result.retryAfterSeconds),
+            }
+          : guard.responseHeaders
+      );
     }
-    return jsonResponse(200, result.data);
+    return jsonResponse(200, result.data, guard.responseHeaders);
   } catch (err) {
     console.error('[WasteWise Cloudflare research-review] Unhandled error', {
       message: err instanceof Error ? err.message : 'Unknown error',
     });
-    return jsonResponse(500, {
-      error: 'Unexpected serverless execution error during peer review.',
-      source: 'upstream',
-    });
+    return jsonResponse(
+      500,
+      {
+        error: 'Unexpected serverless execution error during peer review.',
+        source: 'upstream',
+      },
+      guard.responseHeaders
+    );
   }
 }
 
 export function onRequest(context: PagesContext): Response {
-  return methodNotAllowedResponse(context.request.method, 'POST');
+  const cors = resolveCorsHeaders(
+    context.request.headers.get('origin'),
+    context.request.url,
+    context.env
+  );
+  if (!cors.allowed) {
+    return corsForbiddenResponse();
+  }
+  return methodNotAllowedResponse(context.request.method, 'POST', cors.headers);
 }

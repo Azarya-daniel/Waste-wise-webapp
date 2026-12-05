@@ -46,6 +46,7 @@ import type {
 export default function App() {
   const [activeSection, setActiveSection] = useState<WasteSection>('landing');
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProgressProfile | null>(null);
@@ -55,7 +56,7 @@ export default function App() {
     label: string;
   } | null>(null);
 
-  // Auth listener & user profile bootstrap
+  // Auth listener, admin marker lookup & user profile bootstrap
   useEffect(() => {
     void getRedirectResult(auth).catch((err) => {
       setAuthError(formatFirebaseAuthError(err));
@@ -90,8 +91,16 @@ export default function App() {
             );
           }
         }
+
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', nextUser.uid));
+          setIsAdmin(adminSnap.exists());
+        } catch {
+          setIsAdmin(false);
+        }
       } else {
         setUserProfile(null);
+        setIsAdmin(false);
       }
     });
     return () => unsub();
@@ -258,6 +267,7 @@ export default function App() {
         {activeSection === 'wastewatch' && (
           <WasteWatchCommunity
             user={user}
+            isAdmin={isAdmin}
             onSignIn={() => void handleSignIn()}
             reports={communityReports}
           />
