@@ -124,3 +124,36 @@ export interface UserProgressProfile {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type WiseAiDepth = 'foundational' | 'academic' | 'technical';
+export type WiseAiRole = 'user' | 'assistant';
+
+export interface WiseAiMessageRecord {
+  id: string;
+  uid: string;
+  conversationId: string;
+  role: WiseAiRole;
+  content: string;
+  createdAt?: unknown;
+  createdAtMs?: number;
+  pending?: boolean;
+  error?: string;
+}
+
+export interface WiseAiConversationRecord {
+  id: string;
+  uid: string;
+  title: string;
+  messageCount: number;
+  lastMessagePreview: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  updatedAtMs?: number;
+}
+
+export interface WiseAiApiResponse {
+  reply: string;
+  depth: WiseAiDepth;
+  generatedAt: string;
+}
+

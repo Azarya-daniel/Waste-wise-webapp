@@ -9,6 +9,7 @@ import {
   isGeminiKeyConfigured,
   researchReviewRequest,
   wasteChatRequest,
+  wiseAiRequest,
 } from './src/lib/wasteGeminiService.ts';
 import {
   extractBearerToken,
@@ -248,6 +249,14 @@ export async function createWasteWiseApp() {
     )
   );
   app.all('/api/research-review', rejectWrongMethod('POST'));
+
+  app.post(
+    '/api/wise-ai',
+    handleJsonAiEndpoint('wise-ai', (body, uid) =>
+      wiseAiRequest(body, undefined, uid)
+    )
+  );
+  app.all('/api/wise-ai', rejectWrongMethod('POST'));
 
   // Never let unknown /api/* routes fall through to SPA index.html
   app.use('/api', (req: Request, res: Response) => {

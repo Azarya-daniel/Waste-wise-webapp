@@ -37,6 +37,7 @@ import { ResearchLaboratory } from './components/ResearchLaboratory';
 import { GlobalObservatory } from './components/GlobalObservatory';
 import { EcoChallengeHub } from './components/EcoChallengeHub';
 import { Footer } from './components/Footer';
+import { WiseAiAssistant } from './components/WiseAiAssistant';
 import type {
   UserProgressProfile,
   WasteReportRecord,
@@ -294,6 +295,8 @@ export default function App() {
       </main>
 
       <Footer onNavigate={handleNavigate} />
+
+      <WiseAiAssistant user={user} onSignIn={() => void handleSignIn()} />
     </div>
   );
 }

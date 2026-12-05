@@ -228,6 +228,35 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidWiseAiConversation(data) {
+      return data.keys().hasAll([
+        'uid', 'title', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'title', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && isValidId(data.uid)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+      && data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 500
+      && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWiseAiMessage(data, conversationId) {
+      return data.keys().hasAll([
+        'uid', 'conversationId', 'role', 'content', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'conversationId', 'role', 'content', 'createdAt'
+      ])
+      && data.uid is string && isValidId(data.uid)
+      && data.conversationId is string && data.conversationId == conversationId && isValidId(data.conversationId)
+      && data.role is string && data.role.size() <= 16 && data.role in ['user', 'assistant']
+      && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+      && data.createdAt is timestamp;
+    }
+
     // Collection rules
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -344,6 +373,48 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
       allow list: if false;
       allow create, update, delete: if false;
+    }
+
+    match /wiseAiConversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerified() && isValidId(conversationId)
+        && isValidWiseAiConversation(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(conversationId)
+        && isValidWiseAiConversation(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'messageCount', 'lastMessagePreview', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(conversationId) && existing().uid == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId)
+          && existing().uid == request.auth.uid
+          && get(/databases/$(database)/documents/wiseAiConversations/$(conversationId)).data.uid == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/wiseAiConversations/$(conversationId)).data.uid == request.auth.uid;
+        allow create: if isVerified() && isValidId(conversationId) && isValidId(messageId)
+          && isValidWiseAiMessage(incoming(), conversationId)
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/wiseAiConversations/$(conversationId))
+          && getAfter(/databases/$(database)/documents/wiseAiConversations/$(conversationId)).data.uid == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(conversationId) && isValidId(messageId)
+          && existing().uid == request.auth.uid
+          && (
+            !exists(/databases/$(database)/documents/wiseAiConversations/$(conversationId)) ||
+            get(/databases/$(database)/documents/wiseAiConversations/$(conversationId)).data.uid == request.auth.uid
+          );
+      }
     }
   }
 }

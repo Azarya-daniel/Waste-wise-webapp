@@ -403,6 +403,81 @@
         }
       },
       "required": ["uid"]
+    },
+    "WiseAiConversation": {
+      "title": "WiseAiConversation",
+      "description": "Private authenticated Wise AI environmental assistant conversation metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "title",
+        "messageCount",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WiseAiMessage": {
+      "title": "WiseAiMessage",
+      "description": "Individual message inside a user-owned Wise AI conversation.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "conversationId", "role", "content", "createdAt"]
     }
   },
   "firestore": {
@@ -441,6 +516,18 @@
         "$ref": "#/entities/AdminMarker"
       },
       "description": "Administrator privilege lookup documents."
+    },
+    "/wiseAiConversations/{conversationId}": {
+      "schema": {
+        "$ref": "#/entities/WiseAiConversation"
+      },
+      "description": "User-owned Wise AI conversation headers."
+    },
+    "/wiseAiConversations/{conversationId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/WiseAiMessage"
+      },
+      "description": "Append-only conversation messages scoped strictly to the parent conversation owner."
     }
   }
 }

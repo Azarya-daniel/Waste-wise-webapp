@@ -1,4 +1,8 @@
-export type RateLimitedEndpoint = 'analyze-waste' | 'waste-chat' | 'research-review';
+export type RateLimitedEndpoint =
+  | 'analyze-waste'
+  | 'waste-chat'
+  | 'research-review'
+  | 'wise-ai';
 
 export interface CloudflareKvNamespaceLike {
   get(key: string): Promise<string | null>;
@@ -28,6 +32,8 @@ export interface RateLimitEnv {
   RATE_LIMIT_CHAT_GLOBAL_PER_MIN?: string;
   RATE_LIMIT_REVIEW_USER_PER_MIN?: string;
   RATE_LIMIT_REVIEW_GLOBAL_PER_MIN?: string;
+  RATE_LIMIT_WISE_AI_USER_PER_MIN?: string;
+  RATE_LIMIT_WISE_AI_GLOBAL_PER_MIN?: string;
   CF_PAGES?: string;
   CF_PAGES_URL?: string;
   NODE_ENV?: string;
@@ -81,6 +87,11 @@ const DEFAULT_LIMITS: Record<RateLimitedEndpoint, EndpointLimits> = {
   'research-review': {
     userPerMinute: 10,
     globalPerMinute: 60,
+    windowSeconds: 60,
+  },
+  'wise-ai': {
+    userPerMinute: 20,
+    globalPerMinute: 120,
     windowSeconds: 60,
   },
 };
@@ -144,6 +155,19 @@ export function resolveEndpointLimits(
       windowSeconds: defaults.windowSeconds,
     };
   }
+  if (endpoint === 'wise-ai') {
+    return {
+      userPerMinute: parsePositiveInt(
+        readEnvString(env, 'RATE_LIMIT_WISE_AI_USER_PER_MIN'),
+        defaults.userPerMinute
+      ),
+      globalPerMinute: parsePositiveInt(
+        readEnvString(env, 'RATE_LIMIT_WISE_AI_GLOBAL_PER_MIN'),
+        defaults.globalPerMinute
+      ),
+      windowSeconds: defaults.windowSeconds,
+    };
+  }
   return {
     userPerMinute: parsePositiveInt(
       readEnvString(env, 'RATE_LIMIT_REVIEW_USER_PER_MIN'),
@@ -186,6 +210,7 @@ function createEmptyEndpointStats(): Record<
     'analyze-waste': { allowed: 0, rateLimited: 0 },
     'waste-chat': { allowed: 0, rateLimited: 0 },
     'research-review': { allowed: 0, rateLimited: 0 },
+    'wise-ai': { allowed: 0, rateLimited: 0 },
   };
 }
 
@@ -565,6 +590,7 @@ export async function getNonPiiUsageSummary(
       'analyze-waste',
       'waste-chat',
       'research-review',
+      'wise-ai',
     ];
     await Promise.all(
       list.map(async (ep) => {

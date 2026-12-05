@@ -1206,3 +1206,202 @@ Provide:
     };
   }
 }
+
+export type WiseAiDepth = 'foundational' | 'academic' | 'technical';
+
+function normalizeWiseAiDepth(rawDepth: unknown): WiseAiDepth {
+  if (rawDepth === 'foundational' || rawDepth === 'technical') {
+    return rawDepth;
+  }
+  return 'academic';
+}
+
+const WISE_AI_DEPTH_INSTRUCTIONS: Record<WiseAiDepth, string> = {
+  foundational:
+    'Pedagogical Level — Foundational (Beginner / Everyday): Use clear, accessible plain language and relatable everyday examples. Explain technical terms briefly if introduced, and end with practical, actionable takeaways.',
+  academic:
+    'Pedagogical Level — Academic (Student / Science Educator): Provide structured scientific explanations covering chemical or biological mechanisms, process stages, and environmental trade-offs cleanly.',
+  technical:
+    'Pedagogical Level — Technical (Engineering & Research): Provide high-precision environmental chemistry, wastewater unit-operation, stoichiometry, C:N ratio, BOD/COD, thermodynamic, or lifecycle nuances, explicitly stating boundary conditions.',
+};
+
+const DEFAULT_WISE_AI_TIMEOUT_MS = 30_000;
+
+export async function wiseAiRequest(
+  body: unknown,
+  envConfig?: GeminiRuntimeEnv,
+  verifiedUid = 'anonymous'
+): Promise<
+  ServiceResult<{
+    reply: string;
+    depth: WiseAiDepth;
+    generatedAt: string;
+  }>
+> {
+  const userTag = verifiedUid.slice(0, 8);
+  try {
+    const payload = (body && typeof body === 'object' ? body : {}) as {
+      message?: unknown;
+      history?: unknown;
+      depth?: unknown;
+      conversationTitle?: unknown;
+    };
+
+    if (
+      typeof payload.message !== 'string' ||
+      payload.message.trim().length === 0
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        source: 'validation',
+        error: 'Please enter a message for Wise AI.',
+      };
+    }
+
+    if (payload.message.length > 4000) {
+      return {
+        ok: false,
+        status: 400,
+        source: 'validation',
+        error: 'Message exceeds maximum allowed length (4000 characters).',
+      };
+    }
+
+    const activeCooldown = getRemainingUpstreamCooldownSeconds();
+    if (activeCooldown > 0) {
+      return {
+        ok: false,
+        status: 429,
+        source: 'quota',
+        retryAfterSeconds: activeCooldown,
+        error: `Wise AI is temporarily unavailable due to Gemini API usage limits. Please wait ${activeCooldown} seconds before sending another message.`,
+      };
+    }
+
+    const depth = normalizeWiseAiDepth(payload.depth);
+    const safeMessage = payload.message.trim().slice(0, 4000);
+    const safeTitle =
+      typeof payload.conversationTitle === 'string' &&
+      payload.conversationTitle.trim().length > 0
+        ? payload.conversationTitle.trim().slice(0, 120)
+        : '';
+
+    const normalizedTurns: Array<{
+      role: 'user' | 'model';
+      parts: Array<{ text: string }>;
+    }> = [];
+
+    if (Array.isArray(payload.history)) {
+      for (const item of payload.history.slice(-20)) {
+        if (!item || typeof item !== 'object') continue;
+        const rawItem = item as {
+          role?: unknown;
+          content?: unknown;
+          text?: unknown;
+        };
+        const rawText =
+          typeof rawItem.content === 'string'
+            ? rawItem.content
+            : typeof rawItem.text === 'string'
+            ? rawItem.text
+            : '';
+        const cleanedText = rawText.trim().slice(0, 4000);
+        if (!cleanedText) continue;
+
+        const mappedRole =
+          rawItem.role === 'user'
+            ? 'user'
+            : rawItem.role === 'assistant' || rawItem.role === 'model'
+            ? 'model'
+            : null;
+        if (!mappedRole) continue;
+
+        if (normalizedTurns.length === 0 && mappedRole !== 'user') {
+          continue;
+        }
+        normalizedTurns.push({
+          role: mappedRole,
+          parts: [{ text: cleanedText }],
+        });
+      }
+    }
+
+    const ai = getGeminiClient(envConfig);
+    const timeoutMs = resolveTimeoutMs(DEFAULT_WISE_AI_TIMEOUT_MS, envConfig);
+    const threadContextLine = safeTitle
+      ? `\nCurrent conversation topic: ${safeTitle}`
+      : '';
+
+    const systemInstruction = `You are Wise AI, the WasteWise intelligent environmental science and waste-management companion.${threadContextLine}
+${WISE_AI_DEPTH_INSTRUCTIONS[depth]}
+
+Domain Expertise:
+1. Waste Science & Material Sorting: polymer classification (#1 PET through #7), organic vs inorganic vs composite fractions, composting carbon-to-nitrogen (C:N) balance, aerobic decomposition vs anaerobic landfill methane (CH4), paper/glass/metal/e-waste recovery, and hazardous household waste handling.
+2. Environmental Science & Ecosystems: biogeochemical cycles, greenhouse gases, soil microbiology, water & air pollution, microplastic transport, biodiversity, and circular-economy lifecycle thinking.
+3. Wastewater & Sewage Treatment Science: preliminary screening & grit removal, primary sedimentation, secondary biological treatment (activated sludge, aerobic/anaerobic digestion, BOD/COD reduction), tertiary nutrient removal (nitrogen & phosphorus), disinfection, biosolids management, and watershed protection.
+4. Scientific Education & Epistemic Rigor:
+   - Clearly distinguish well-established scientific principles from context-dependent estimates or emerging research.
+   - Explicitly note uncertainty when outcomes depend on local municipal rules, material additives, temperature, or site measurements.
+   - Never fabricate municipal facility addresses, statistics, or citations.
+   - Format answers with concise headings (###), bullet points (- ), and **bold** key terms for fast scanning.`;
+
+    const response = await withTimeoutAbort(timeoutMs, (abortSignal) => {
+      const chat = ai.chats.create({
+        model: getConfiguredModelName(envConfig),
+        history: normalizedTurns,
+        config: {
+          abortSignal,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction,
+        },
+      });
+      return withTransientRetry(() =>
+        chat.sendMessage({
+          message: safeMessage,
+          config: { abortSignal },
+        })
+      );
+    });
+
+    const { rawText } = extractGeminiResponseMeta(
+      response as GeminiResponseLike
+    );
+    if (!rawText) {
+      return {
+        ok: false,
+        status: 502,
+        source: 'parse',
+        error:
+          'Wise AI returned an empty response. Please rephrase your question and try again.',
+      };
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        reply: rawText,
+        depth,
+        generatedAt: new Date().toISOString(),
+      },
+    };
+  } catch (err) {
+    const formatted = formatGeminiApiError(err, envConfig);
+    console.error('[WasteWise AI] wise-ai error', {
+      userTag,
+      status: formatted.status,
+      source: formatted.source,
+      retryAfterSeconds: formatted.retryAfterSeconds,
+    });
+    return {
+      ok: false,
+      status: formatted.status,
+      source: formatted.source,
+      error: formatted.message,
+      ...(formatted.retryAfterSeconds
+        ? { retryAfterSeconds: formatted.retryAfterSeconds }
+        : {}),
+    };
+  }
+}
