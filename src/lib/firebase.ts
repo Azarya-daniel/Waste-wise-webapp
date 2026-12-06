@@ -61,12 +61,66 @@ if (typeof window !== 'undefined') {
     });
 }
 
-export function formatFirebaseAuthError(error: unknown): string {
+export function isEmbeddedIframe(
+  win?: Pick<Window, 'self' | 'top'> | null
+): boolean {
+  const target =
+    win !== undefined ? win : typeof window !== 'undefined' ? window : null;
+  if (!target) return false;
+  try {
+    return target.self !== target.top;
+  } catch {
+    return true;
+  }
+}
+
+export function isIframePopupOrStorageError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '').toLowerCase()
+      : '';
+  const rawMessage = (
+    error instanceof Error ? error.message : String(error ?? '')
+  ).toLowerCase();
+
+  if (
+    code === 'auth/popup-blocked' ||
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    code === 'auth/web-storage-unsupported' ||
+    code === 'auth/unauthorized-domain' ||
+    code === 'auth/internal-error'
+  ) {
+    return true;
+  }
+
+  return (
+    rawMessage.includes('popup') ||
+    rawMessage.includes('web-storage') ||
+    rawMessage.includes('storage') ||
+    rawMessage.includes('cookie') ||
+    rawMessage.includes('third-party') ||
+    rawMessage.includes('partitioned') ||
+    rawMessage.includes('pending promise was never set') ||
+    rawMessage.includes('cross-origin') ||
+    rawMessage.includes('operation-not-supported')
+  );
+}
+
+export function formatFirebaseAuthError(
+  error: unknown,
+  options?: { inIframe?: boolean }
+): string {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code ?? '')
       : '';
   const rawMessage = error instanceof Error ? error.message : String(error);
+  const inIframe = options?.inIframe ?? isEmbeddedIframe();
+  const iframeTip = inIframe
+    ? ' Embedded preview frames often block Google Sign-In popups or third-party browser storage. Try opening WasteWise in a new browser tab to sign in.'
+    : '';
 
   if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
     const currentHost =
@@ -79,17 +133,17 @@ export function formatFirebaseAuthError(error: unknown): string {
     return `Google Sign-In is not enabled in Firebase project "${firebaseConfig.projectId}". Enable Google under Authentication → Sign-in method.`;
   }
   if (code === 'auth/popup-blocked' || rawMessage.includes('auth/popup-blocked')) {
-    return 'Sign-in popup was blocked by your browser. Allow popups for this site and try signing in again.';
+    return `Sign-in popup was blocked by your browser.${iframeTip || ' Allow popups for this site and try signing in again.'}`;
   }
   if (code === 'auth/web-storage-unsupported' || rawMessage.includes('auth/web-storage-unsupported')) {
-    return 'Browser storage or third-party cookies are blocked in this embedded view. Enable cookies/storage or open WasteWise in a standalone tab to sign in.';
+    return 'Browser storage or third-party cookies are blocked in this embedded view. Open WasteWise in a new browser tab or enable cookies/storage to sign in.';
   }
   if (
     code === 'auth/popup-closed-by-user' ||
     code === 'auth/cancelled-popup-request' ||
     rawMessage.includes('auth/popup-closed-by-user')
   ) {
-    return 'Google Sign-In was cancelled before completing.';
+    return `Google Sign-In did not complete because the popup was closed.${iframeTip}`;
   }
   if (code === 'auth/network-request-failed' || rawMessage.includes('auth/network-request-failed')) {
     return 'Network error during Google Sign-In. Check your internet connection and try again.';
@@ -101,7 +155,7 @@ export function formatFirebaseAuthError(error: unknown): string {
     code === 'auth/operation-not-supported-in-this-environment' ||
     rawMessage.includes('auth/operation-not-supported-in-this-environment')
   ) {
-    return 'Google Sign-In popups are not supported in this browser environment. Try opening the site in Safari or Chrome directly.';
+    return `Google Sign-In popups are not supported in this embedded browser environment.${iframeTip || ' Try opening the site in a standalone browser tab.'}`;
   }
   if (
     code === 'auth/unauthorized-continue-uri' ||
@@ -113,11 +167,15 @@ export function formatFirebaseAuthError(error: unknown): string {
         : 'this domain';
     return `Sign-in redirect domain "${currentHost}" is not authorized in Firebase project "${firebaseConfig.projectId}". Add it under Authentication → Settings → Authorized domains.`;
   }
-  if (code === 'auth/internal-error' || rawMessage.includes('auth/internal-error')) {
-    return `Firebase Authentication encountered an internal error for "${firebaseConfig.projectId}". Verify Google Sign-In is enabled and your domain is authorized in Firebase Console.`;
+  if (
+    code === 'auth/internal-error' ||
+    rawMessage.includes('auth/internal-error') ||
+    rawMessage.toLowerCase().includes('pending promise was never set')
+  ) {
+    return `Google Sign-In could not complete inside this browser context.${iframeTip || ` Verify Google Sign-In is enabled and your domain is authorized in Firebase Console (${firebaseConfig.projectId}).`}`;
   }
 
-  return rawMessage || 'Google Sign-In failed. Please try again.';
+  return (rawMessage || 'Google Sign-In failed. Please try again.') + (isIframePopupOrStorageError(error) ? iframeTip : '');
 }
 
 export enum OperationType {

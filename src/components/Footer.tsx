@@ -33,15 +33,13 @@ export const Footer: React.FC<FooterProps> = ({
             <p className="font-semibold text-[#0B192C] dark:text-white">
               Intelligence &amp; Science
             </p>
-            {isAuthenticated && (
-              <button
-                type="button"
-                onClick={() => onNavigate('dashboard')}
-                className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-              >
-                Application Dashboard
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('dashboard')}
+              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Application Dashboard
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('intelligence')}

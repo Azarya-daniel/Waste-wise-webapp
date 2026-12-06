@@ -124,8 +124,19 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Zone 2: Concise single-line text navigation links */}
         <nav
           aria-label="Primary"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300"
+          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300"
         >
+          <button
+            type="button"
+            onClick={() => handleSelect('dashboard')}
+            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+              activeSection === 'dashboard'
+                ? 'border-emerald-600 dark:border-emerald-400 text-[#0B192C] dark:text-white'
+                : 'border-transparent hover:text-[#0B192C] dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600'
+            }`}
+          >
+            Dashboard
+          </button>
           <button
             type="button"
             onClick={handleFeaturesClick}
@@ -184,21 +195,21 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {modulesOpen && (
               <div className="absolute right-0 mt-3 w-[440px] bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl shadow-lg dark:shadow-black/40 p-3 grid grid-cols-1 gap-1 z-50">
-                {user && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelect('dashboard')}
-                    className="w-full text-left px-3 py-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 transition-colors cursor-pointer flex items-center justify-between gap-3 mb-1"
-                  >
-                    <div>
-                      <div className="text-sm font-semibold">Application Dashboard</div>
-                      <div className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
-                        Personal analytics, recent scans &amp; eco insights
-                      </div>
+                <button
+                  type="button"
+                  onClick={() => handleSelect('dashboard')}
+                  className="w-full text-left px-3 py-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 transition-colors cursor-pointer flex items-center justify-between gap-3 mb-1"
+                >
+                  <div>
+                    <div className="text-sm font-semibold">Application Dashboard</div>
+                    <div className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                      {user
+                        ? 'Personal analytics, recent scans & eco insights'
+                        : 'Sign in to view personal analytics, scan trends & archive'}
                     </div>
-                    <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  </button>
-                )}
+                  </div>
+                  <LayoutDashboard className="w-4 h-4 shrink-0" />
+                </button>
                 {ALL_MODULES.map((mod, idx) => (
                   <button
                     key={mod.id}
@@ -298,15 +309,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-slate-200 dark:border-[#1E3252] bg-white dark:bg-[#07111F] px-4 py-4 space-y-2 max-h-[80vh] overflow-y-auto">
-          {user && (
-            <button
-              type="button"
-              onClick={() => handleSelect('dashboard')}
-              className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 cursor-pointer"
-            >
-              Open Application Dashboard
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => handleSelect('dashboard')}
+            className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 cursor-pointer flex items-center justify-between gap-2"
+          >
+            <span>Open Application Dashboard</span>
+            <LayoutDashboard className="w-4 h-4 shrink-0" />
+          </button>
           <button
             type="button"
             onClick={handleFeaturesClick}

@@ -222,7 +222,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   one scientific platform.
                 </p>
 
-                <div className="mt-8 flex flex-wrap items-center gap-4">
+                <div className="mt-8 flex flex-wrap items-center gap-3.5">
                   {user ? (
                     <button
                       type="button"
@@ -234,21 +234,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={isSigningIn}
-                      onClick={onSignIn}
-                      className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {isSigningIn ? 'Signing in...' : 'Get Started'}
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={isSigningIn}
+                        onClick={onSignIn}
+                        className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {isSigningIn ? 'Signing in...' : 'Get Started'}
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('dashboard')}
+                        className="inline-flex items-center gap-2 px-5 py-3.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#0B192C] dark:bg-[#132642] dark:hover:bg-[#1B3357] dark:border-[#28426B] dark:text-slate-100 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <LayoutDashboard className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
+                        Open Dashboard
+                      </button>
+                    </>
                   )}
 
                   <button
                     type="button"
                     onClick={scrollToFeatures}
-                    className="inline-flex items-center gap-2 px-5 py-3.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#0B192C] dark:bg-[#132642] dark:hover:bg-[#1B3357] dark:border-[#28426B] dark:text-slate-100 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-3.5 text-slate-600 hover:text-[#0B192C] dark:text-slate-300 dark:hover:text-white text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer underline-offset-4 hover:underline"
                   >
                     Explore Features
                   </button>
@@ -361,6 +371,104 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Application Dashboard Showcase */}
+      <section
+        id="dashboard-showcase"
+        className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-4"
+      >
+        <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Authenticated Workspace · /dashboard
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white [text-wrap:balance]">
+              Application Dashboard for waste analytics, scan history, and eco insights
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              Sign in to track your saved specimen classifications across all 11
+              material categories, monitor organic vs. inorganic stream purity,
+              inspect weekly and monthly scan trends, and review EPA WARM v16
+              diversion estimates alongside your Research Lab and EcoChallenge
+              activity.
+            </p>
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('dashboard')}
+                className="inline-flex items-center gap-2 px-5 py-3 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                Open Dashboard
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              {!user && (
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Prompts for Google Sign-In when signed out
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 bg-[#F8FAFC] dark:bg-[#07111F] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-[#1E3252]">
+              <span className="text-xs font-mono uppercase tracking-wider text-[#0B192C] dark:text-white font-semibold">
+                Dashboard Modules
+              </span>
+              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                Real-time Firestore sync
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-lg bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252]">
+                <p className="text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                  Taxonomy Breakdown
+                </p>
+                <p className="mt-1 font-display text-sm font-semibold text-[#0B192C] dark:text-white">
+                  11 Waste Streams
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Organic, polymer resins, metals &amp; composites
+                </p>
+              </div>
+              <div className="p-3.5 rounded-lg bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252]">
+                <p className="text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                  Activity Cadence
+                </p>
+                <p className="mt-1 font-display text-sm font-semibold text-[#0B192C] dark:text-white">
+                  Weekly &amp; Monthly
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Chronological scan trend buckets
+                </p>
+              </div>
+              <div className="p-3.5 rounded-lg bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252]">
+                <p className="text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                  Diversion Model
+                </p>
+                <p className="mt-1 font-display text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                  CO₂e · MJ · Liters
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  EPA WARM v16 displacement factors
+                </p>
+              </div>
+              <div className="p-3.5 rounded-lg bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252]">
+                <p className="text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                  Personal Archive
+                </p>
+                <p className="mt-1 font-display text-sm font-semibold text-[#0B192C] dark:text-white">
+                  AI Eco Insights
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Contamination alerts &amp; saved scans
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -515,24 +623,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               community records transparently.
             </p>
           </div>
-          <div className="lg:col-span-4 flex lg:justify-end">
+          <div className="lg:col-span-4 flex flex-wrap lg:justify-end gap-3">
             {user ? (
               <button
                 type="button"
                 onClick={() => onNavigate('dashboard')}
-                className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
+                <LayoutDashboard className="w-4 h-4" />
                 Open Dashboard
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={isSigningIn}
-                onClick={onSignIn}
-                className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {isSigningIn ? 'Signing in...' : 'Get Started Free'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={isSigningIn}
+                  onClick={onSignIn}
+                  className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {isSigningIn ? 'Signing in...' : 'Get Started Free'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="inline-flex items-center gap-2 px-4 py-3 bg-white dark:bg-[#0B192C] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 hover:border-emerald-600 dark:hover:border-emerald-400 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
+                  Open Dashboard
+                </button>
+              </>
             )}
           </div>
         </div>

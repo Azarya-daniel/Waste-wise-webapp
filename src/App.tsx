@@ -23,6 +23,8 @@ import {
   formatFirebaseAuthError,
   googleProvider,
   handleFirestoreError,
+  isEmbeddedIframe,
+  isIframePopupOrStorageError,
   OperationType,
   signInWithGooglePopup,
 } from './lib/firebase';
@@ -73,8 +75,10 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNeedsNewTab, setAuthNeedsNewTab] = useState(false);
   const signInPromiseRef = useRef<Promise<void> | null>(null);
   const wasAuthenticatedRef = useRef<boolean | null>(null);
+  const inIframe = typeof window !== 'undefined' ? isEmbeddedIframe(window) : false;
 
   const [userProfile, setUserProfile] = useState<UserProgressProfile | null>(null);
   const [communityReports, setCommunityReports] = useState<WasteReportRecord[]>([]);
@@ -136,9 +140,19 @@ export default function App() {
 
   // Auth listener, admin marker lookup & user profile bootstrap
   useEffect(() => {
-    void getRedirectResult(auth).catch((err) => {
-      setAuthError(formatFirebaseAuthError(err));
-    });
+    void getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user && isLandingSection(activeSectionRef.current)) {
+          syncSectionAndUrl('dashboard', { replace: true, scrollTop: true });
+        }
+      })
+      .catch((err) => {
+        const runningInIframe = isEmbeddedIframe();
+        setAuthError(formatFirebaseAuthError(err, { inIframe: runningInIframe }));
+        if (runningInIframe || isIframePopupOrStorageError(err)) {
+          setAuthNeedsNewTab(true);
+        }
+      });
 
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       const isNowAuthed = Boolean(nextUser);
@@ -149,6 +163,11 @@ export default function App() {
         isAuthenticated: isNowAuthed,
       });
       wasAuthenticatedRef.current = isNowAuthed;
+
+      if (nextUser) {
+        setAuthError(null);
+        setAuthNeedsNewTab(false);
+      }
 
       setUser(nextUser);
       setAuthReady(true);
@@ -341,6 +360,7 @@ export default function App() {
     }
 
     setAuthError(null);
+    setAuthNeedsNewTab(false);
     setIsSigningIn(true);
 
     const runSignIn = (async () => {
@@ -351,11 +371,10 @@ export default function App() {
           typeof err === 'object' && err !== null && 'code' in err
             ? String((err as { code?: unknown }).code ?? '')
             : '';
-        const isInIframe =
-          typeof window !== 'undefined' && window.self !== window.top;
+        const runningInIframe = isEmbeddedIframe();
 
         if (
-          !isInIframe &&
+          !runningInIframe &&
           (code === 'auth/popup-blocked' ||
             code === 'auth/operation-not-supported-in-this-environment')
         ) {
@@ -363,11 +382,17 @@ export default function App() {
             await signInWithRedirect(auth, googleProvider);
             return;
           } catch (redirectErr) {
-            setAuthError(formatFirebaseAuthError(redirectErr));
+            setAuthError(
+              formatFirebaseAuthError(redirectErr, { inIframe: runningInIframe })
+            );
             return;
           }
         }
-        setAuthError(formatFirebaseAuthError(err));
+
+        setAuthError(formatFirebaseAuthError(err, { inIframe: runningInIframe }));
+        if (runningInIframe || isIframePopupOrStorageError(err)) {
+          setAuthNeedsNewTab(true);
+        }
       } finally {
         signInPromiseRef.current = null;
         setIsSigningIn(false);
@@ -380,6 +405,7 @@ export default function App() {
 
   const handleSignOut = useCallback(async () => {
     setAuthError(null);
+    setAuthNeedsNewTab(false);
     try {
       await signOut(auth);
       syncSectionAndUrl('landing', { replace: true });
@@ -419,13 +445,34 @@ export default function App() {
   const showAuthLoadingSplash =
     !authReady && (activeSection === 'landing' || isProtectedSection(activeSection));
 
+  const standaloneUrl =
+    typeof window !== 'undefined'
+      ? window.location.href
+      : getPathForSection(activeSection);
+
   const renderAuthBanner = () =>
     authError ? (
-      <div className="bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-500/35 text-rose-900 dark:text-rose-200 px-4 py-2 text-xs text-center flex items-center justify-center gap-3">
+      <div
+        role="alert"
+        className="bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-500/35 text-rose-900 dark:text-rose-200 px-4 py-2.5 text-xs text-center flex flex-wrap items-center justify-center gap-3"
+      >
         <span>{authError}</span>
+        {(authNeedsNewTab || inIframe) && (
+          <a
+            href={standaloneUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center px-2.5 py-1 rounded-md bg-rose-900 text-white dark:bg-emerald-600 dark:hover:bg-emerald-500 font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
+          >
+            Open WasteWise in New Tab
+          </a>
+        )}
         <button
           type="button"
-          onClick={() => setAuthError(null)}
+          onClick={() => {
+            setAuthError(null);
+            setAuthNeedsNewTab(false);
+          }}
           className="underline font-semibold cursor-pointer"
         >
           Dismiss
@@ -467,6 +514,10 @@ export default function App() {
         <ProtectedRouteGate
           section={activeSection}
           isSigningIn={isSigningIn}
+          authError={authError}
+          isInIframe={inIframe}
+          showNewTabOption={authNeedsNewTab}
+          standaloneUrl={standaloneUrl}
           onSignIn={() => void handleSignIn()}
           onBackToLanding={() => syncSectionAndUrl('landing')}
         />
