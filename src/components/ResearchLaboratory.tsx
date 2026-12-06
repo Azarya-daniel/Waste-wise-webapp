@@ -26,6 +26,7 @@ import type { ResearchRecord } from '../types';
 interface ResearchLaboratoryProps {
   user: User | null;
   onSignIn: () => void;
+  externalRecords?: ResearchRecord[];
 }
 
 const DEFAULT_FORM = {
@@ -50,8 +51,10 @@ const DEFAULT_FORM = {
 export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
   user,
   onSignIn,
+  externalRecords,
 }) => {
-  const [records, setRecords] = useState<ResearchRecord[]>([]);
+  const [localRecords, setLocalRecords] = useState<ResearchRecord[]>([]);
+  const records = externalRecords ?? localRecords;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [form, setForm] = useState(DEFAULT_FORM);
   const [saving, setSaving] = useState(false);
@@ -73,8 +76,11 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
   }, []);
 
   useEffect(() => {
+    if (externalRecords !== undefined) {
+      return;
+    }
     if (!user) {
-      setRecords([]);
+      setLocalRecords([]);
       return;
     }
     const q = query(
@@ -94,7 +100,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
             const tb = (b.updatedAt as { seconds?: number } | undefined)?.seconds ?? 0;
             return tb - ta;
           });
-        setRecords(list);
+        setLocalRecords(list);
       },
       (err) => {
         try {
@@ -105,7 +111,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
       }
     );
     return () => unsub();
-  }, [user]);
+  }, [user, externalRecords]);
 
   const massSummary = useMemo(() => {
     const items = [

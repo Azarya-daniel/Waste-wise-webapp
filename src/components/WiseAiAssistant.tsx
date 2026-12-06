@@ -34,6 +34,8 @@ import type {
 interface WiseAiAssistantProps {
   user: User | null;
   onSignIn: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const WELCOME_MESSAGE =
@@ -364,8 +366,24 @@ export async function executeWiseAiConversationTurn(
   }
 }
 
-export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function WiseAiAssistant({
+  user,
+  onSignIn,
+  open,
+  onOpenChange,
+}: WiseAiAssistantProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = open !== undefined ? open : internalOpen;
+  const setIsOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(isOpen) : next;
+      if (open === undefined) {
+        setInternalOpen(resolved);
+      }
+      onOpenChange?.(resolved);
+    },
+    [isOpen, open, onOpenChange]
+  );
   const [isExpanded, setIsExpanded] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 

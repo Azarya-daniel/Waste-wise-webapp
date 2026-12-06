@@ -51,6 +51,9 @@ interface AIWasteIntelligenceProps {
   onSignIn: () => void;
   pendingSpecimen: { imageUrl: string; label: string } | null;
   onClearPendingSpecimen: () => void;
+  externalScans?: SavedScanRecord[];
+  pendingScanRecord?: SavedScanRecord | null;
+  onClearPendingScanRecord?: () => void;
 }
 
 const LAB_SPECIMENS = [
@@ -77,6 +80,9 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   onSignIn,
   pendingSpecimen,
   onClearPendingSpecimen,
+  externalScans,
+  pendingScanRecord,
+  onClearPendingScanRecord,
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
@@ -104,8 +110,9 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
 
-  // Saved Firestore scan history
-  const [scanHistory, setScanHistory] = useState<SavedScanRecord[]>([]);
+  // Saved Firestore scan history (reuses lifted App listener when provided)
+  const [localScanHistory, setLocalScanHistory] = useState<SavedScanRecord[]>([]);
+  const scanHistory = externalScans ?? localScanHistory;
 
   // Live camera capture modal
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -159,8 +166,11 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   }, [chatCooldownSeconds]);
 
   useEffect(() => {
+    if (externalScans !== undefined) {
+      return;
+    }
     if (!user) {
-      setScanHistory([]);
+      setLocalScanHistory([]);
       return;
     }
     const q = query(
@@ -180,7 +190,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
             const tb = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
             return tb - ta;
           });
-        setScanHistory(items);
+        setLocalScanHistory(items);
       },
       (err) => {
         try {
@@ -191,7 +201,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       }
     );
     return () => unsub();
-  }, [user]);
+  }, [user, externalScans]);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -596,7 +606,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     }
   };
 
-  const handleLoadHistoryRecord = (rec: SavedScanRecord) => {
+  const handleLoadHistoryRecord = useCallback((rec: SavedScanRecord) => {
     setPreviewUrl(null);
     setImageBase64(null);
     setError(null);
@@ -662,7 +672,15 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       setAnalysis(normalized.data);
     }
     setChatHistory([]);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (pendingScanRecord) {
+      const target = pendingScanRecord;
+      onClearPendingScanRecord?.();
+      handleLoadHistoryRecord(target);
+    }
+  }, [pendingScanRecord, onClearPendingScanRecord, handleLoadHistoryRecord]);
 
   const handleSendChat = async (question?: string) => {
     const text = (question ?? chatInput).trim();

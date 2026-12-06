@@ -1,4 +1,5 @@
 import React from 'react';
+import type { User } from 'firebase/auth';
 import {
   ArrowRight,
   ScanLine,
@@ -10,12 +11,18 @@ import {
   Globe2,
   Award,
   ShieldCheck,
+  Sparkles,
+  LayoutDashboard,
 } from 'lucide-react';
 import type { WasteSection } from '../types';
 
 interface LandingPageProps {
+  user: User | null;
+  isSigningIn?: boolean;
+  onSignIn: () => void;
   onNavigate: (section: WasteSection) => void;
   onQuickAnalyzeSpecimen: (imageUrl: string, label: string) => void;
+  onOpenWiseAi: () => void;
 }
 
 const SPECIMEN_PREVIEWS = [
@@ -41,87 +48,159 @@ const SPECIMEN_PREVIEWS = [
   },
 ];
 
-const PLATFORM_MODULES: {
-  id: WasteSection;
+interface FeatureCardSpec {
+  id: string;
   num: string;
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
+  targetSection?: WasteSection;
+  opensWiseAi?: boolean;
   featured?: boolean;
-}[] = [
+}
+
+const PLATFORM_FEATURES: FeatureCardSpec[] = [
   {
-    id: 'intelligence',
+    id: 'ai-scanner',
     num: '01',
-    title: 'AI Waste Intelligence',
+    title: 'AI Waste Scanner',
     description:
-      'Upload or capture any discarded object. Gemini AI identifies likely polymers and materials, explains molecular composition, discloses identification uncertainty, and answers follow-up chemistry questions.',
+      'Upload or capture any discarded item. Gemini AI classifies across 11 organic and inorganic categories, detects SPI resin codes (#1–#7) and composite coatings, and discloses visual uncertainty bounds.',
     icon: ScanLine,
+    targetSection: 'intelligence',
     featured: true,
   },
   {
-    id: 'explorer',
+    id: 'wise-ai',
     num: '02',
+    title: 'Wise AI Science Companion',
+    description:
+      'Ask environmental engineering, wastewater, composting C:N balance, or polymer chemistry questions with Foundational, Academic, and Technical depth modes and saved conversation threads.',
+    icon: Sparkles,
+    opensWiseAi: true,
+  },
+  {
+    id: 'explorer',
+    num: '03',
     title: 'Waste Science Explorer',
     description:
-      'Compare polymer resin codes (#1–#7), metals, glass cullet, cellulose fibers, organics, and e-waste across chemical structure, thermal melt behavior, and degradation kinetics.',
+      'Compare polymer resins (#1–#7), metals, glass cullet, cellulose fibers, organics, hazardous households items, and e-waste across density, thermal behavior, and degradation kinetics.',
     icon: FlaskConical,
-  },
-  {
-    id: 'impact',
-    num: '03',
-    title: 'Environmental Impact Intelligence',
-    description:
-      'Model carbon dioxide equivalent, embodied energy, water consumption, and landfill volume across recycling, composting, anaerobic digestion, incineration, and landfill.',
-    icon: BarChart3,
-  },
-  {
-    id: 'simulator',
-    num: '04',
-    title: 'Waste Transformation Simulator',
-    description:
-      'Step through physical, thermal, and biological transformations in sorting facilities, glass furnaces, pulpers, and windrow composters—explicitly marked as educational process models.',
-    icon: RefreshCw,
+    targetSection: 'explorer',
   },
   {
     id: 'wastewatch',
-    num: '05',
+    num: '04',
     title: 'WasteWatch Community',
     description:
-      'Document neighborhood waste accumulation and illegal dumping on an interactive Google Map with location coordinates, severity triage, photos, and resolution tracking.',
+      'Document neighborhood waste accumulation and illegal dumping on an interactive Google Map with geotagged coordinates, severity triage, verified photos, and cleanup status tracking.',
     icon: MapPin,
+    targetSection: 'wastewatch',
   },
   {
     id: 'research',
-    num: '06',
-    title: 'Scientific Research Laboratory',
+    num: '05',
+    title: 'Environmental Research Lab',
     description:
-      'Design school waste audits, record hypotheses and gravimetric measurements, inspect mass-balance charts, and request AI peer-review feedback.',
+      'Design gravimetric school or community waste audits, record hypotheses and sorted mass fractions, inspect mass-balance distributions, and generate AI peer-review feedback.',
     icon: Microscope,
-  },
-  {
-    id: 'observatory',
-    num: '07',
-    title: 'Global Waste Observatory',
-    description:
-      'Explore verified World Bank and UNEP global waste statistics alongside live WasteWatch community submissions, clearly separated from illustrative projections.',
-    icon: Globe2,
+    targetSection: 'research',
   },
   {
     id: 'ecochallenge',
-    num: '08',
+    num: '06',
     title: 'EcoChallenge',
     description:
-      'Commit to scientifically grounded source-reduction and zero-contamination actions, track cumulative eco-points, and unlock achievement badges.',
+      'Commit to scientifically grounded source-reduction and zero-contamination habits, earn verified EcoPoints, and unlock environmental achievement badges.',
     icon: Award,
+    targetSection: 'ecochallenge',
+  },
+  {
+    id: 'impact',
+    num: '07',
+    title: 'Environmental Impact Intelligence',
+    description:
+      'Model carbon dioxide equivalent, embodied energy, water savings, and landfill volume using transparent US EPA WARM v16 and IPCC 2019 disposal factors.',
+    icon: BarChart3,
+    targetSection: 'impact',
+  },
+  {
+    id: 'simulator',
+    num: '08',
+    title: 'Waste Transformation Simulator',
+    description:
+      'Step through physical, thermal, and biological transformations across sorting lines, cullet furnaces, pulpers, and windrow composters—labeled explicitly as educational process models.',
+    icon: RefreshCw,
+    targetSection: 'simulator',
+  },
+  {
+    id: 'observatory',
+    num: '09',
+    title: 'Global Waste Observatory',
+    description:
+      'Examine verified World Bank What a Waste 2.0 and UNEP global municipal waste baselines alongside live user-submitted WasteWatch field observations.',
+    icon: Globe2,
+    targetSection: 'observatory',
+  },
+];
+
+const CAPABILITY_PILLARS = [
+  {
+    code: '01 · Precision',
+    title: '11-Category Scientific Taxonomy',
+    detail:
+      'Distinguishes organic biodegradables from textiles, bioplastics (PLA), composite foil-lined packaging, rubber, and hazardous household streams to prevent wishcycling.',
+  },
+  {
+    code: '02 · Transparency',
+    title: 'Verified Reference Baselines',
+    detail:
+      'Clearly separates US EPA WARM v16 and World Bank empirical metrics from educational pathway models and surfaces confidence bounds on every visual scan.',
+  },
+  {
+    code: '03 · Continuity',
+    title: 'Unified Cloud Workspace',
+    detail:
+      'Sign in once to access your personal Analytics Dashboard, Scan Archive, Research Lab gravimetric logs, WasteWatch reports, and synced EcoChallenge progress.',
   },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
+  user,
+  isSigningIn = false,
+  onSignIn,
   onNavigate,
   onQuickAnalyzeSpecimen,
+  onOpenWiseAi,
 }) => {
+  const scrollToFeatures = () => {
+    document
+      .getElementById('features-showcase')
+      ?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
     <div className="bg-[#F8FAFC] dark:bg-[#07111F] transition-colors duration-200">
+      {/* Authenticated visitor notice when browsing /home */}
+      {user && (
+        <div className="bg-emerald-50/90 dark:bg-emerald-950/60 border-b border-emerald-200 dark:border-emerald-500/30 px-4 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-emerald-900 dark:text-emerald-200 font-medium">
+              Viewing WasteWise Public Overview as {user.displayName || user.email}.
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('dashboard')}
+              className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              Return to Application Dashboard
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Hero Section */}
       <section className="bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-white border-b border-slate-200 dark:border-[#1E3252] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20">
@@ -130,7 +209,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="lg:col-span-6 flex flex-col justify-between">
               <div>
                 <p className="text-xs font-mono tracking-wider uppercase text-emerald-700 dark:text-emerald-300 mb-4">
-                  Environmental Material Intelligence Platform
+                  AI-Powered Environmental Intelligence &amp; Waste Management
                 </p>
                 <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-bold leading-[1.08] tracking-tight text-[#0B192C] dark:text-white [text-wrap:balance]">
                   Decipher the material science behind every piece of waste.
@@ -139,34 +218,47 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Humanity generates over two billion tonnes of municipal waste
                   each year, yet most discarded materials remain misclassified
                   or misunderstood. WasteWise unites Gemini multimodal vision,
-                  polymer chemistry, lifecycle modeling, and citizen science in
-                  one analytical workspace.
+                  polymer chemistry, lifecycle analytics, and citizen science in
+                  one scientific platform.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-4">
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('dashboard')}
+                      className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <LayoutDashboard className="w-4 h-4" />
+                      Open Dashboard
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isSigningIn}
+                      onClick={onSignIn}
+                      className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {isSigningIn ? 'Signing in...' : 'Get Started'}
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => onNavigate('intelligence')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <ScanLine className="w-4 h-4" />
-                    Launch AI Waste Scanner
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('observatory')}
+                    onClick={scrollToFeatures}
                     className="inline-flex items-center gap-2 px-5 py-3.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#0B192C] dark:bg-[#132642] dark:hover:bg-[#1B3357] dark:border-[#28426B] dark:text-slate-100 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Explore Global Observatory
+                    Explore Features
                   </button>
                 </div>
               </div>
 
               <div className="mt-10 pt-6 border-t border-slate-200 dark:border-[#1E3252] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
-                <span>Multimodal Polymer Recognition</span>
+                <span>11-Category Scientific Taxonomy</span>
                 <span aria-hidden="true">·</span>
-                <span>Transparent EPA WARM &amp; IPCC Factors</span>
+                <span>EPA WARM v16 &amp; IPCC Factors</span>
                 <span aria-hidden="true">·</span>
                 <span>Honest Uncertainty Reporting</span>
               </div>
@@ -250,8 +342,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* Core Platform Capabilities & Architecture */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {CAPABILITY_PILLARS.map((pillar) => (
+            <div
+              key={pillar.code}
+              className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6"
+            >
+              <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                {pillar.code}
+              </p>
+              <h2 className="mt-2 font-display text-lg font-semibold text-[#0B192C] dark:text-white">
+                {pillar.title}
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {pillar.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Instant Specimen Scan Gallery */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
@@ -266,7 +380,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             onClick={() => onNavigate('intelligence')}
             className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Upload your own photo
+            {user ? 'Open AI Waste Scanner' : 'Sign in to scan your own photo'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -308,26 +422,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* 8 Interconnected Modules Directory */}
-      <section className="bg-white dark:bg-[#0B192C]/45 border-y border-slate-200 dark:border-[#1E3252] py-16 transition-colors duration-200">
+      {/* Platform Features & Ecosystem Showcase */}
+      <section
+        id="features-showcase"
+        className="bg-white dark:bg-[#0B192C]/45 border-y border-slate-200 dark:border-[#1E3252] py-16 transition-colors duration-200"
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
               Integrated Ecosystem
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white [text-wrap:balance]">
-              Eight interconnected scientific, analytical, and community modules
+              Environmental diagnostics, material chemistry, and field research in one workspace
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {PLATFORM_MODULES.map((mod) => {
+            {PLATFORM_FEATURES.map((mod) => {
               const Icon = mod.icon;
               return (
                 <button
                   key={mod.id}
                   type="button"
-                  onClick={() => onNavigate(mod.id)}
+                  onClick={() => {
+                    if (mod.opensWiseAi) {
+                      onOpenWiseAi();
+                    } else if (mod.targetSection) {
+                      onNavigate(mod.targetSection);
+                    }
+                  }}
                   className={`text-left p-6 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
                     mod.featured
                       ? 'md:col-span-2 bg-emerald-50/70 text-[#0B192C] border-emerald-300 hover:border-emerald-500 dark:bg-[#0B192C] dark:text-white dark:border-emerald-500/45 dark:hover:border-emerald-400'
@@ -336,14 +459,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-4">
-                      <span
-                        className={`font-mono text-xs font-medium ${
-                          mod.featured
-                            ? 'text-emerald-800 dark:text-emerald-300'
-                            : 'text-emerald-700 dark:text-emerald-300'
-                        }`}
-                      >
-                        Module {mod.num}
+                      <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                        Feature {mod.num}
                       </span>
                       <Icon
                         className={`w-5 h-5 ${
@@ -367,14 +484,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </p>
                   </div>
 
-                  <div
-                    className={`mt-6 inline-flex items-center gap-1.5 text-xs font-semibold ${
-                      mod.featured
-                        ? 'text-emerald-800 dark:text-emerald-300'
-                        : 'text-emerald-700 dark:text-emerald-300'
-                    }`}
-                  >
-                    Open module
+                  <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    {mod.opensWiseAi ? 'Launch Wise AI' : 'Explore feature'}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 </button>
@@ -405,13 +516,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
           </div>
           <div className="lg:col-span-4 flex lg:justify-end">
-            <button
-              type="button"
-              onClick={() => onNavigate('research')}
-              className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Open Research Lab
-            </button>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('dashboard')}
+                className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Open Dashboard
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isSigningIn}
+                onClick={onSignIn}
+                className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {isSigningIn ? 'Signing in...' : 'Get Started Free'}
+              </button>
+            )}
           </div>
         </div>
       </section>

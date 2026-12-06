@@ -22,7 +22,10 @@ export type {
 
 export type WasteSection =
   | 'landing'
+  | 'home'
+  | 'dashboard'
   | 'intelligence'
+  | 'archive'
   | 'explorer'
   | 'impact'
   | 'simulator'

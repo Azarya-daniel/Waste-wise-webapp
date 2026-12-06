@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User } from 'firebase/auth';
-import { ChevronDown, Menu, X, LogOut, Sun, Moon } from 'lucide-react';
+import { ChevronDown, Menu, X, LogOut, Sun, Moon, LayoutDashboard } from 'lucide-react';
 import { useTheme } from '../lib/themeContext';
 import type { WasteSection } from '../types';
 
@@ -17,7 +17,7 @@ interface NavbarProps {
 const ALL_MODULES: { id: WasteSection; label: string; summary: string }[] = [
   {
     id: 'intelligence',
-    label: 'AI Waste Intelligence',
+    label: 'AI Waste Scanner',
     summary: 'Gemini multimodal specimen recognition & chemistry Q&A',
   },
   {
@@ -90,6 +90,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     onNavigate(section);
   };
 
+  const handleFeaturesClick = () => {
+    setModulesOpen(false);
+    setMobileMenuOpen(false);
+    const isOnLanding = activeSection === 'landing' || activeSection === 'home';
+    if (!isOnLanding) {
+      onNavigate(user ? 'home' : 'landing');
+      window.setTimeout(() => {
+        document.getElementById('features-showcase')?.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+      return;
+    }
+    document.getElementById('features-showcase')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   const isDark = theme === 'dark';
   const themeActionLabel = isDark
     ? 'Switch to light mode'
@@ -98,30 +112,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#07111F]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1E3252] transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-        {/* Zone 1: Single-element Brand Wordmark */}
+        {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
-          onClick={() => handleSelect('landing')}
+          onClick={() => handleSelect(user ? 'home' : 'landing')}
           className="font-display text-xl font-bold tracking-tight text-[#0B192C] dark:text-white hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           WasteWise
         </button>
 
-        {/* Zone 2: 5 concise single-line text navigation links */}
+        {/* Zone 2: Concise single-line text navigation links */}
         <nav
           aria-label="Primary"
           className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300"
         >
           <button
             type="button"
-            onClick={() => handleSelect('intelligence')}
-            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-              activeSection === 'intelligence'
-                ? 'border-emerald-600 dark:border-emerald-400 text-[#0B192C] dark:text-white'
-                : 'border-transparent hover:text-[#0B192C] dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600'
-            }`}
+            onClick={handleFeaturesClick}
+            className="whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:text-[#0B192C] dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer"
           >
-            AI Scanner
+            Features
           </button>
           <button
             type="button"
@@ -147,14 +157,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => handleSelect('wastewatch')}
+            onClick={() => handleSelect('observatory')}
             className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-              activeSection === 'wastewatch'
+              activeSection === 'observatory'
                 ? 'border-emerald-600 dark:border-emerald-400 text-[#0B192C] dark:text-white'
                 : 'border-transparent hover:text-[#0B192C] dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600'
             }`}
           >
-            WasteWatch
+            Observatory
           </button>
 
           <div className="relative" ref={dropdownRef}>
@@ -174,6 +184,21 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {modulesOpen && (
               <div className="absolute right-0 mt-3 w-[440px] bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl shadow-lg dark:shadow-black/40 p-3 grid grid-cols-1 gap-1 z-50">
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelect('dashboard')}
+                    className="w-full text-left px-3 py-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 transition-colors cursor-pointer flex items-center justify-between gap-3 mb-1"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold">Application Dashboard</div>
+                      <div className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                        Personal analytics, recent scans &amp; eco insights
+                      </div>
+                    </div>
+                    <LayoutDashboard className="w-4 h-4 shrink-0" />
+                  </button>
+                )}
                 {ALL_MODULES.map((mod, idx) => (
                   <button
                     key={mod.id}
@@ -226,11 +251,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="hidden md:flex items-center gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => handleSelect('dashboard')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                Dashboard
+              </button>
+              <button
+                type="button"
                 onClick={onSignOut}
                 title="Sign out"
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#0B192C] dark:text-slate-100 bg-slate-100 hover:bg-slate-200 dark:bg-[#0F2138] dark:hover:bg-[#163052] dark:border dark:border-[#243B5E] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#0B192C] dark:text-slate-100 bg-slate-100 hover:bg-slate-200 dark:bg-[#0F2138] dark:hover:bg-[#163052] dark:border dark:border-[#243B5E] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span className="max-w-[130px] truncate">
+                <span className="max-w-[110px] truncate">
                   {user.displayName || user.email || 'Account'}
                 </span>
                 <LogOut className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
@@ -265,6 +298,22 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-slate-200 dark:border-[#1E3252] bg-white dark:bg-[#07111F] px-4 py-4 space-y-2 max-h-[80vh] overflow-y-auto">
+          {user && (
+            <button
+              type="button"
+              onClick={() => handleSelect('dashboard')}
+              className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 cursor-pointer"
+            >
+              Open Application Dashboard
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleFeaturesClick}
+            className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#0B192C] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#0F2138] cursor-pointer"
+          >
+            Explore Platform Features
+          </button>
           {ALL_MODULES.map((mod, idx) => (
             <button
               key={mod.id}
@@ -301,7 +350,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0B192C] dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg cursor-pointer"
               >
-                {isSigningIn ? 'Signing in...' : 'Sign In with Google'}
+                {isSigningIn ? 'Signing in...' : 'Get Started with Google'}
               </button>
             )}
           </div>
