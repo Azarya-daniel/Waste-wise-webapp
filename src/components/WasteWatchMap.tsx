@@ -118,51 +118,38 @@ function createPinIcon(options: {
 function buildReportPopupElement(report: WasteReportRecord): HTMLElement {
   const root = document.createElement('div');
   root.className = 'wastewatch-popup';
-  root.style.fontFamily = 'var(--font-sans, system-ui, sans-serif)';
-  root.style.color = '#0B192C';
-  root.style.maxWidth = '250px';
-  root.style.lineHeight = '1.4';
 
   const metaRow = document.createElement('div');
-  metaRow.style.display = 'flex';
-  metaRow.style.flexWrap = 'wrap';
-  metaRow.style.gap = '4px';
-  metaRow.style.marginBottom = '6px';
-  metaRow.style.fontSize = '11px';
-  metaRow.style.fontFamily = 'var(--font-mono, monospace)';
+  metaRow.className = 'wastewatch-popup-meta';
 
   const catSpan = document.createElement('span');
+  catSpan.className = 'wastewatch-popup-cat';
   catSpan.textContent = report.category || 'Uncategorized';
-  catSpan.style.color = '#047857';
-  catSpan.style.fontWeight = '600';
   metaRow.appendChild(catSpan);
 
   const sep = document.createElement('span');
+  sep.className = 'wastewatch-popup-sep';
   sep.textContent = '·';
-  sep.style.color = '#64748B';
   metaRow.appendChild(sep);
 
   const statusSpan = document.createElement('span');
+  statusSpan.className =
+    report.status === 'Resolved'
+      ? 'wastewatch-popup-status wastewatch-popup-status--resolved'
+      : 'wastewatch-popup-status';
   statusSpan.textContent = report.status || 'Reported';
-  statusSpan.style.color = report.status === 'Resolved' ? '#047857' : '#0B192C';
-  statusSpan.style.fontWeight = '600';
   metaRow.appendChild(statusSpan);
 
   root.appendChild(metaRow);
 
   const titleEl = document.createElement('div');
+  titleEl.className = 'wastewatch-popup-title';
   titleEl.textContent = report.title || 'Untitled Observation';
-  titleEl.style.fontWeight = '700';
-  titleEl.style.fontSize = '14px';
-  titleEl.style.marginBottom = '4px';
-  titleEl.style.color = '#0B192C';
   root.appendChild(titleEl);
 
   const dateRow = document.createElement('div');
+  dateRow.className = 'wastewatch-popup-date';
   dateRow.textContent = `${formatReportTimestamp(report.createdAt)} · Severity: ${report.severity || 'Moderate'}`;
-  dateRow.style.fontSize = '11px';
-  dateRow.style.color = '#64748B';
-  dateRow.style.marginBottom = '6px';
   root.appendChild(dateRow);
 
   if (
@@ -171,38 +158,24 @@ function buildReportPopupElement(report: WasteReportRecord): HTMLElement {
       report.photoDataUrl.startsWith('https://'))
   ) {
     const imgWrap = document.createElement('div');
-    imgWrap.style.marginBottom = '8px';
-    imgWrap.style.borderRadius = '6px';
-    imgWrap.style.overflow = 'hidden';
-    imgWrap.style.border = '1px solid #E2E8F0';
-    imgWrap.style.maxHeight = '120px';
+    imgWrap.className = 'wastewatch-popup-imgwrap';
 
     const img = document.createElement('img');
+    img.className = 'wastewatch-popup-img';
     img.src = report.photoDataUrl;
     img.alt = report.title || 'Waste report photograph';
-    img.style.width = '100%';
-    img.style.height = '112px';
-    img.style.objectFit = 'cover';
-    img.style.display = 'block';
     imgWrap.appendChild(img);
     root.appendChild(imgWrap);
   }
 
   const descEl = document.createElement('p');
+  descEl.className = 'wastewatch-popup-desc';
   descEl.textContent = report.description || 'No description provided.';
-  descEl.style.fontSize = '12px';
-  descEl.style.color = '#334155';
-  descEl.style.margin = '0 0 6px 0';
-  descEl.style.maxHeight = '80px';
-  descEl.style.overflowY = 'auto';
   root.appendChild(descEl);
 
   const locEl = document.createElement('div');
+  locEl.className = 'wastewatch-popup-loc';
   locEl.textContent = `${report.locationLabel || 'Pinned coordinate'} (${report.lat.toFixed(4)}, ${report.lng.toFixed(4)})`;
-  locEl.style.fontSize = '11px';
-  locEl.style.color = '#475569';
-  locEl.style.paddingTop = '6px';
-  locEl.style.borderTop = '1px solid #E2E8F0';
   root.appendChild(locEl);
 
   return root;
@@ -460,7 +433,7 @@ export const WasteWatchMap: React.FC<WasteWatchMapProps> = ({
   };
 
   return (
-    <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[460px] min-h-[320px] bg-slate-100">
+    <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[460px] min-h-[320px] bg-slate-100 dark:bg-[#0F2138] transition-colors">
       <div
         ref={containerRef}
         className="w-full h-full z-0"
@@ -471,14 +444,14 @@ export const WasteWatchMap: React.FC<WasteWatchMapProps> = ({
         <button
           type="button"
           onClick={handleFitMarkers}
-          className="absolute top-3 right-3 z-[400] px-2.5 py-1.5 text-[11px] font-semibold bg-white/95 hover:bg-emerald-50 text-[#0B192C] border border-slate-300 rounded-md shadow-sm transition-colors cursor-pointer"
+          className="absolute top-3 right-3 z-[400] px-2.5 py-1.5 text-[11px] font-semibold bg-white/95 hover:bg-emerald-50 text-[#0B192C] border border-slate-300 dark:bg-[#0B192C]/95 dark:hover:bg-[#132642] dark:text-slate-100 dark:border-[#243B5E] rounded-md shadow-sm transition-colors cursor-pointer"
         >
           Fit Markers
         </button>
       )}
 
       {tileWarning && (
-        <div className="absolute bottom-8 left-3 right-3 sm:right-auto sm:max-w-sm z-[400] px-3 py-2 rounded-lg bg-amber-50/95 border border-amber-300 text-[11px] text-amber-900 shadow-sm">
+        <div className="absolute bottom-8 left-3 right-3 sm:right-auto sm:max-w-sm z-[400] px-3 py-2 rounded-lg bg-amber-50/95 border border-amber-300 text-[11px] text-amber-900 dark:bg-amber-950/95 dark:border-amber-500/40 dark:text-amber-200 shadow-sm">
           OpenStreetMap map tiles are currently slow or unreachable from this network. Coordinates and report markers still work normally.
         </div>
       )}

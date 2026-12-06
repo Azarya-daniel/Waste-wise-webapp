@@ -197,13 +197,13 @@ export const ImpactIntelligence: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
         <div className="max-w-3xl">
-          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
             Module 03 · Lifecycle Carbon, Energy &amp; Water Modeling
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
             Environmental Impact Intelligence
           </h1>
-          <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+          <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Quantify estimated greenhouse gas emissions, embodied energy
             savings, and landfill displacement across waste streams using
             transparent US EPA WARM v16 and IPCC reference factors.
@@ -213,7 +213,7 @@ export const ImpactIntelligence: React.FC = () => {
         <button
           type="button"
           onClick={exportCsv}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B192C] hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-4 h-4" />
           Download CSV Report
@@ -221,9 +221,9 @@ export const ImpactIntelligence: React.FC = () => {
       </div>
 
       {/* Presets & Contamination Slider */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-mono uppercase tracking-wider text-slate-500 mr-1">
+          <span className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
             Load Audit Preset:
           </span>
           {Object.keys(PRESETS).map((presetKey) => (
@@ -231,7 +231,7 @@ export const ImpactIntelligence: React.FC = () => {
               key={presetKey}
               type="button"
               onClick={() => setEntries(PRESETS[presetKey])}
-              className="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 rounded-md transition-colors cursor-pointer"
+              className="px-3 py-1.5 text-xs font-semibold bg-slate-100 dark:bg-[#0F2138] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-800 dark:hover:text-emerald-300 text-[#0B192C] dark:text-slate-100 border border-slate-200 dark:border-[#243B5E] rounded-md transition-colors cursor-pointer"
             >
               {presetKey}
             </button>
@@ -241,10 +241,10 @@ export const ImpactIntelligence: React.FC = () => {
         <div className="flex items-center gap-4 min-w-[260px]">
           <label
             htmlFor="contamination-slider"
-            className="text-xs font-medium text-slate-700 whitespace-nowrap"
+            className="text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
           >
             MRF Contamination Loss:
-            <span className="ml-1.5 font-mono font-semibold text-[#0B192C] tabular-nums">
+            <span className="ml-1.5 font-mono font-semibold text-[#0B192C] dark:text-white tabular-nums">
               {contaminationLossPct}%
             </span>
           </label>
@@ -262,75 +262,79 @@ export const ImpactIntelligence: React.FC = () => {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+        <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
+          <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Total Mass Modeled
           </p>
-          <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C]">
+          <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C] dark:text-white">
             {results.totalMassKg.toFixed(1)}{' '}
-            <span className="text-xs font-normal text-slate-500">kg</span>
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">kg</span>
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+        <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
+          <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Net GHG Balance
           </p>
           <p
             className={`mt-2 font-mono tabular-nums text-3xl font-bold ${
-              results.totalCo2eKg <= 0 ? 'text-emerald-700' : 'text-rose-700'
+              results.totalCo2eKg <= 0
+                ? 'text-emerald-700 dark:text-emerald-300'
+                : 'text-rose-700 dark:text-rose-400'
             }`}
           >
             {results.totalCo2eKg > 0 ? '+' : ''}
             {results.totalCo2eKg.toFixed(2)}{' '}
-            <span className="text-xs font-normal text-slate-500">kg CO₂e</span>
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">kg CO₂e</span>
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             Negative values indicate net avoided emissions
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+        <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
+          <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Embodied Energy Balance
           </p>
           <p
             className={`mt-2 font-mono tabular-nums text-3xl font-bold ${
-              results.totalEnergyMj <= 0 ? 'text-emerald-700' : 'text-amber-700'
+              results.totalEnergyMj <= 0
+                ? 'text-emerald-700 dark:text-emerald-300'
+                : 'text-amber-700 dark:text-amber-300'
             }`}
           >
             {results.totalEnergyMj > 0 ? '+' : ''}
             {results.totalEnergyMj.toFixed(1)}{' '}
-            <span className="text-xs font-normal text-slate-500">MJ</span>
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">MJ</span>
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             Equivalent to {(Math.abs(results.totalEnergyMj) / 3.6).toFixed(1)}{' '}
             kWh {results.totalEnergyMj <= 0 ? 'saved' : 'expended'}
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+        <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
+          <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Landfill Space Consumed
           </p>
-          <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C]">
+          <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C] dark:text-white">
             {results.totalVolumeL.toFixed(1)}{' '}
-            <span className="text-xs font-normal text-slate-500">Liters</span>
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Liters</span>
           </p>
         </div>
       </div>
 
       {/* Input Table + Dynamic Visual Comparison */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
+        <div className="lg:col-span-7 bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6">
           <div className="flex items-center justify-between gap-4 mb-4">
-            <h2 className="font-display text-lg font-semibold text-[#0B192C]">
+            <h2 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white">
               Waste Stream Inventory
             </h2>
             <button
               type="button"
               onClick={addRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-500/40 rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Stream
@@ -346,10 +350,10 @@ export const ImpactIntelligence: React.FC = () => {
               return (
                 <div
                   key={row.id}
-                  className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/60 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+                  className="p-3.5 rounded-lg border border-slate-200 dark:border-[#243B5E] bg-slate-50/60 dark:bg-[#0F2138] grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
                 >
                   <div className="sm:col-span-5">
-                    <label className="block text-[11px] font-mono text-slate-500 mb-1">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1">
                       Material
                     </label>
                     <select
@@ -359,7 +363,7 @@ export const ImpactIntelligence: React.FC = () => {
                           material: e.target.value as MaterialKey,
                         })
                       }
-                      className="w-full px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-md"
+                      className="w-full px-2.5 py-2 text-xs font-medium bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-slate-100 border border-slate-300 dark:border-[#243B5E] rounded-md"
                     >
                       {Object.entries(IMPACT_FACTORS).map(([key, val]) => (
                         <option key={key} value={key}>
@@ -370,7 +374,7 @@ export const ImpactIntelligence: React.FC = () => {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-mono text-slate-500 mb-1">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1">
                       Mass (kg)
                     </label>
                     <input
@@ -384,12 +388,12 @@ export const ImpactIntelligence: React.FC = () => {
                           massKg: Math.max(0, Number(e.target.value)),
                         })
                       }
-                      className="w-full px-2.5 py-2 text-xs font-mono tabular-nums bg-white border border-slate-300 rounded-md"
+                      className="w-full px-2.5 py-2 text-xs font-mono tabular-nums bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-slate-100 border border-slate-300 dark:border-[#243B5E] rounded-md"
                     />
                   </div>
 
                   <div className="sm:col-span-4">
-                    <label className="block text-[11px] font-mono text-slate-500 mb-1">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1">
                       Pathway
                     </label>
                     <select
@@ -399,7 +403,7 @@ export const ImpactIntelligence: React.FC = () => {
                           pathway: e.target.value as DisposalPathway,
                         })
                       }
-                      className="w-full px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-md"
+                      className="w-full px-2.5 py-2 text-xs font-medium bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-slate-100 border border-slate-300 dark:border-[#243B5E] rounded-md"
                     >
                       {availablePathways.map(([pKey, pVal]) => (
                         <option key={pKey} value={pKey}>
@@ -414,7 +418,7 @@ export const ImpactIntelligence: React.FC = () => {
                       type="button"
                       onClick={() => removeRow(row.id)}
                       aria-label="Remove stream"
-                      className="p-2 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                      className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -427,11 +431,11 @@ export const ImpactIntelligence: React.FC = () => {
 
         {/* Dynamic SVG Divergence Graph */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="font-display text-lg font-semibold text-[#0B192C] mb-1">
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6">
+            <h2 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white mb-1">
               Scenario Comparison (kg CO₂e)
             </h2>
-            <p className="text-xs text-slate-500 mb-5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
               Zero line separates net carbon credits (left, emerald) from net
               carbon emissions (right, rose).
             </p>
@@ -459,23 +463,25 @@ export const ImpactIntelligence: React.FC = () => {
                 return (
                   <div key={bar.label}>
                     <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-medium text-[#0B192C]">
+                      <span className="font-medium text-[#0B192C] dark:text-slate-200">
                         {bar.label}
                       </span>
                       <span
                         className={`font-mono tabular-nums font-semibold ${
-                          isCredit ? 'text-emerald-700' : 'text-rose-700'
+                          isCredit
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : 'text-rose-700 dark:text-rose-400'
                         }`}
                       >
                         {bar.value > 0 ? '+' : ''}
                         {bar.value.toFixed(2)} kg CO₂e
                       </span>
                     </div>
-                    <div className="relative h-6 bg-slate-100 rounded-md overflow-hidden border border-slate-200">
-                      <div className="absolute left-1/2 top-0 bottom-0 w-px bg-slate-400 z-10" />
+                    <div className="relative h-6 bg-slate-100 dark:bg-[#0F2138] rounded-md overflow-hidden border border-slate-200 dark:border-[#243B5E]">
+                      <div className="absolute left-1/2 top-0 bottom-0 w-px bg-slate-400 dark:bg-slate-500 z-10" />
                       <div
                         className={`absolute top-1 bottom-1 rounded-sm transition-all duration-200 ${
-                          isCredit ? 'bg-emerald-600' : 'bg-rose-600'
+                          isCredit ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-rose-600 dark:bg-rose-500'
                         }`}
                         style={{
                           width: `${widthPct}%`,
@@ -488,27 +494,29 @@ export const ImpactIntelligence: React.FC = () => {
               })}
             </div>
 
-            <div className="mt-6 pt-5 border-t border-slate-200">
-              <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-3">
+            <div className="mt-6 pt-5 border-t border-slate-200 dark:border-[#1E3252]">
+              <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
                 Stream-by-Stream Contribution
               </h3>
               <div className="space-y-2.5">
                 {results.perRow.map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0"
+                    className="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-[#1E3252] last:border-0"
                   >
                     <div className="truncate pr-3">
-                      <span className="font-medium text-[#0B192C]">
+                      <span className="font-medium text-[#0B192C] dark:text-slate-100">
                         {r.materialName}
                       </span>
-                      <span className="text-slate-500 ml-1.5">
+                      <span className="text-slate-500 dark:text-slate-400 ml-1.5">
                         ({r.massKg} kg)
                       </span>
                     </div>
                     <span
                       className={`font-mono tabular-nums font-semibold shrink-0 ${
-                        r.co2 <= 0 ? 'text-emerald-700' : 'text-rose-700'
+                        r.co2 <= 0
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-rose-700 dark:text-rose-400'
                       }`}
                     >
                       {r.co2 > 0 ? '+' : ''}
@@ -520,12 +528,12 @@ export const ImpactIntelligence: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-600 mb-2">
-              <Info className="w-4 h-4 text-emerald-700" />
+          <div className="bg-slate-50 dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+              <Info className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               Transparent Scientific Assumptions
             </div>
-            <ul className="space-y-1.5 text-xs text-slate-600 leading-relaxed">
+            <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               <li>
                 · Emission and embodied-energy factors follow US EPA WARM v16
                 and IPCC 2019 Waste Chapter virgin-material displacement

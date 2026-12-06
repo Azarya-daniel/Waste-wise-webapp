@@ -394,13 +394,13 @@ export const WasteTransformationSimulator: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="max-w-3xl mb-6">
-        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
           Module 04 · Interactive Educational Process Model
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
           Waste Transformation Simulator
         </h1>
-        <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+        <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Step through the physical, thermal, and biological reactions inside
           sorting plants, furnaces, refill lines, compost windrows, and
           landfills.
@@ -408,10 +408,10 @@ export const WasteTransformationSimulator: React.FC = () => {
       </div>
 
       {/* Educational Distinction Notice */}
-      <div className="mb-8 p-4 rounded-xl bg-slate-100 border border-slate-200 flex items-start gap-3 text-xs sm:text-sm text-slate-700">
-        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+      <div className="mb-8 p-4 rounded-xl bg-slate-100 dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] flex items-start gap-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+        <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
         <div>
-          <strong className="text-[#0B192C]">
+          <strong className="text-[#0B192C] dark:text-white">
             Educational Process Simulation Notice:
           </strong>{' '}
           Stage mass-retention percentages and reaction curves illustrate
@@ -422,11 +422,11 @@ export const WasteTransformationSimulator: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Controls Column */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+        <div className="lg:col-span-4 bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 space-y-6">
           <div>
             <label
               htmlFor="sim-material"
-              className="block text-xs font-mono uppercase tracking-wider text-slate-500 mb-2"
+              className="block text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2"
             >
               Input Waste Material
             </label>
@@ -438,7 +438,7 @@ export const WasteTransformationSimulator: React.FC = () => {
                 setActiveStageIdx(0);
                 setIsPlaying(false);
               }}
-              className="w-full px-3 py-2.5 text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg text-[#0B192C]"
+              className="w-full px-3 py-2.5 text-sm font-medium bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] rounded-lg text-[#0B192C] dark:text-slate-100"
             >
               {MATERIAL_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -451,7 +451,7 @@ export const WasteTransformationSimulator: React.FC = () => {
           <div>
             <label
               htmlFor="sim-process"
-              className="block text-xs font-mono uppercase tracking-wider text-slate-500 mb-2"
+              className="block text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2"
             >
               Transformation Pathway
             </label>
@@ -463,7 +463,7 @@ export const WasteTransformationSimulator: React.FC = () => {
                 setActiveStageIdx(0);
                 setIsPlaying(false);
               }}
-              className="w-full px-3 py-2.5 text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg text-[#0B192C]"
+              className="w-full px-3 py-2.5 text-sm font-medium bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] rounded-lg text-[#0B192C] dark:text-slate-100"
             >
               {PROCESS_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -474,9 +474,9 @@ export const WasteTransformationSimulator: React.FC = () => {
           </div>
 
           <div>
-            <div className="flex justify-between text-xs font-medium text-slate-700 mb-1.5">
+            <div className="flex justify-between text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               <span>Input Contamination</span>
-              <span className="font-mono tabular-nums font-semibold">
+              <span className="font-mono tabular-nums font-semibold text-[#0B192C] dark:text-white">
                 {contaminationPct}%
               </span>
             </div>
@@ -492,9 +492,9 @@ export const WasteTransformationSimulator: React.FC = () => {
 
           {process === 'composting' && (
             <div>
-              <div className="flex justify-between text-xs font-medium text-slate-700 mb-1.5">
+              <div className="flex justify-between text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 <span>Windrow Moisture Content</span>
-                <span className="font-mono tabular-nums font-semibold">
+                <span className="font-mono tabular-nums font-semibold text-[#0B192C] dark:text-white">
                   {moisturePct}%
                 </span>
               </div>
@@ -510,7 +510,7 @@ export const WasteTransformationSimulator: React.FC = () => {
           )}
 
           {/* Playback Controls */}
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap gap-2">
+          <div className="pt-4 border-t border-slate-200 dark:border-[#1E3252] flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
@@ -519,7 +519,7 @@ export const WasteTransformationSimulator: React.FC = () => {
                 }
                 setIsPlaying((p) => !p);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B192C] hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
             >
               {isPlaying ? (
                 <>
@@ -541,7 +541,7 @@ export const WasteTransformationSimulator: React.FC = () => {
                   Math.min(scenario.stages.length - 1, prev + 1)
                 );
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-[#0B192C] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-[#0F2138] hover:bg-slate-200 dark:hover:bg-[#163052] dark:border dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <SkipForward className="w-3.5 h-3.5" />
               Step
@@ -552,7 +552,7 @@ export const WasteTransformationSimulator: React.FC = () => {
                 setIsPlaying(false);
                 setActiveStageIdx(0);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-[#0B192C] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-[#0F2138] hover:bg-slate-200 dark:hover:bg-[#163052] dark:border dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset
@@ -561,21 +561,21 @@ export const WasteTransformationSimulator: React.FC = () => {
         </div>
 
         {/* Interactive Stage Canvas */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
+        <div className="lg:col-span-8 bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200 dark:border-[#1E3252]">
             <div>
-              <p className="text-xs font-mono text-emerald-700">
+              <p className="text-xs font-mono text-emerald-700 dark:text-emerald-300">
                 {scenario.materialName} → {scenario.processName}
               </p>
-              <h2 className="font-display text-2xl font-bold text-[#0B192C] mt-1">
+              <h2 className="font-display text-2xl font-bold text-[#0B192C] dark:text-white mt-1">
                 {currentStage.title}
               </h2>
             </div>
             <span
               className={`font-mono text-xs px-3 py-1.5 rounded-md border ${
                 scenario.viable
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/40 text-rose-800 dark:text-rose-200'
               }`}
             >
               {scenario.viable ? 'Process Compatible' : 'Incompatible Stream'}
@@ -597,10 +597,10 @@ export const WasteTransformationSimulator: React.FC = () => {
                   }}
                   className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
                     isCurrent
-                      ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                      ? 'bg-[#0B192C] text-white border-[#0B192C] dark:bg-[#163052] dark:border-emerald-400/70'
                       : isPast
-                      ? 'bg-emerald-50/70 text-[#0B192C] border-emerald-300'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/40 text-[#0B192C] dark:text-slate-100 border-emerald-300 dark:border-emerald-500/40'
+                      : 'bg-slate-50 dark:bg-[#0F2138] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#243B5E] hover:border-slate-300 dark:hover:border-slate-500'
                   }`}
                 >
                   <div className="font-mono text-[11px] opacity-80">
@@ -611,7 +611,9 @@ export const WasteTransformationSimulator: React.FC = () => {
                   </div>
                   <div
                     className={`mt-2 font-mono text-xs tabular-nums font-semibold ${
-                      isCurrent ? 'text-emerald-300' : 'text-emerald-700'
+                      isCurrent
+                        ? 'text-emerald-300'
+                        : 'text-emerald-700 dark:text-emerald-300'
                     }`}
                   >
                     {st.massRetentionPct}% retained
@@ -625,29 +627,29 @@ export const WasteTransformationSimulator: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center pt-2">
             <div className="md:col-span-7 space-y-4">
               <div>
-                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                   Physical &amp; Mechanical Process
                 </h3>
-                <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-800 dark:text-slate-200 leading-relaxed">
                   {currentStage.mechanism}
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                <p className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1">
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E]">
+                <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                   Governing Chemistry / Physics
                 </p>
-                <p className="font-mono text-xs sm:text-sm text-[#0B192C]">
+                <p className="font-mono text-xs sm:text-sm text-[#0B192C] dark:text-emerald-300">
                   {currentStage.chemistryOrPhysics}
                 </p>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {scenario.viabilityNote}
               </p>
             </div>
 
             {/* Retention Bar / Gauge */}
-            <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-5">
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-3">
+            <div className="md:col-span-5 bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E] rounded-xl p-5">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
                 Simulated Mass Recovery Curve
               </p>
               <svg viewBox="0 0 220 120" className="w-full h-32">
@@ -656,16 +658,16 @@ export const WasteTransformationSimulator: React.FC = () => {
                   y1="100"
                   x2="205"
                   y2="100"
-                  stroke="#CBD5E1"
                   strokeWidth="1"
+                  className="stroke-slate-300 dark:stroke-[#263E63]"
                 />
                 <line
                   x1="20"
                   y1="15"
                   x2="20"
                   y2="100"
-                  stroke="#CBD5E1"
                   strokeWidth="1"
+                  className="stroke-slate-300 dark:stroke-[#263E63]"
                 />
                 {scenario.stages.map((st, idx) => {
                   const x = 35 + idx * 45;
@@ -680,13 +682,17 @@ export const WasteTransformationSimulator: React.FC = () => {
                         width="26"
                         height={Math.max(2, h)}
                         rx="3"
-                        fill={active ? '#059669' : '#94A3B8'}
+                        className={
+                          active
+                            ? 'fill-emerald-600 dark:fill-emerald-500'
+                            : 'fill-slate-400 dark:fill-slate-600'
+                        }
                       />
                       <text
                         x={x + 13}
                         y="113"
                         textAnchor="middle"
-                        className="fill-slate-600 font-mono text-[9px]"
+                        className="fill-slate-600 dark:fill-slate-400 font-mono text-[9px]"
                       >
                         S{idx + 1}
                       </text>
@@ -694,7 +700,7 @@ export const WasteTransformationSimulator: React.FC = () => {
                         x={x + 13}
                         y={Math.max(12, y - 4)}
                         textAnchor="middle"
-                        className="fill-[#0B192C] font-mono text-[9px] font-semibold"
+                        className="fill-[#0B192C] dark:fill-slate-100 font-mono text-[9px] font-semibold"
                       >
                         {st.massRetentionPct}%
                       </text>

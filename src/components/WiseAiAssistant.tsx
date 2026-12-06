@@ -124,7 +124,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
   return tokens.map((token, idx) => {
     if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-semibold text-[#0B192C] dark:text-white">
           {token.slice(2, -2)}
         </strong>
       );
@@ -133,7 +133,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/70 font-mono text-[12px] text-emerald-300"
+          className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/70 font-mono text-[12px] text-emerald-700 dark:text-emerald-300"
         >
           {token.slice(1, -1)}
         </code>
@@ -155,7 +155,7 @@ function WiseAiFormattedContent({ content }: { content: string }) {
       blocks.push(
         <ol
           key={keyPrefix}
-          className="my-2 space-y-1.5 pl-5 list-decimal text-slate-200"
+          className="my-2 space-y-1.5 pl-5 list-decimal text-slate-700 dark:text-slate-200"
         >
           {listItems.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
@@ -168,7 +168,7 @@ function WiseAiFormattedContent({ content }: { content: string }) {
       blocks.push(
         <ul
           key={keyPrefix}
-          className="my-2 space-y-1.5 pl-4 list-disc marker:text-emerald-400 text-slate-200"
+          className="my-2 space-y-1.5 pl-4 list-disc marker:text-emerald-600 dark:marker:text-emerald-400 text-slate-700 dark:text-slate-200"
         >
           {listItems.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
@@ -195,7 +195,7 @@ function WiseAiFormattedContent({ content }: { content: string }) {
       blocks.push(
         <h4
           key={`h-${index}`}
-          className="mt-3 first:mt-0 mb-1 text-[13px] font-semibold tracking-tight text-emerald-300 font-display"
+          className="mt-3 first:mt-0 mb-1 text-[13px] font-semibold tracking-tight text-emerald-700 dark:text-emerald-300 font-display"
         >
           {renderInlineFormatting(headingMatch[1])}
         </h4>
@@ -221,7 +221,7 @@ function WiseAiFormattedContent({ content }: { content: string }) {
 
     flushList(`list-${index}`);
     blocks.push(
-      <p key={`p-${index}`} className="my-1.5 first:mt-0 last:mb-0 leading-relaxed text-slate-100">
+      <p key={`p-${index}`} className="my-1.5 first:mt-0 last:mb-0 leading-relaxed text-slate-800 dark:text-slate-100">
         {renderInlineFormatting(trimmed)}
       </p>
     );
@@ -843,16 +843,16 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open Wise AI environmental assistant"
-          className="fixed bottom-5 right-5 z-50 group flex items-center gap-3 pl-3.5 pr-4 py-3 rounded-2xl bg-[#0B192C] text-white border border-emerald-400/35 shadow-[0_14px_34px_-8px_rgba(7,17,31,0.75),0_0_24px_rgba(16,185,129,0.22)] hover:border-emerald-400/70 hover:shadow-[0_16px_38px_-6px_rgba(7,17,31,0.85),0_0_32px_rgba(16,185,129,0.34)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          className="fixed bottom-5 right-5 z-50 group flex items-center gap-3 pl-3.5 pr-4 py-3 rounded-2xl bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-white border border-emerald-500/40 dark:border-emerald-400/35 shadow-[0_14px_34px_-8px_rgba(11,25,44,0.18),0_0_20px_rgba(16,185,129,0.14)] dark:shadow-[0_14px_34px_-8px_rgba(7,17,31,0.75),0_0_24px_rgba(16,185,129,0.22)] hover:border-emerald-600/70 dark:hover:border-emerald-400/70 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
-          <span className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 group-hover:bg-emerald-500/25 transition-colors">
+          <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/40 flex items-center justify-center text-emerald-700 dark:text-emerald-300 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-500/25 transition-colors">
             <WiseAiEmblem className="w-5 h-5" />
           </span>
           <span className="flex flex-col items-start text-left">
-            <span className="font-display font-semibold text-sm tracking-tight text-white whitespace-nowrap leading-tight">
+            <span className="font-display font-semibold text-sm tracking-tight text-[#0B192C] dark:text-white whitespace-nowrap leading-tight">
               Wise AI
             </span>
-            <span className="text-[11px] text-emerald-300/90 whitespace-nowrap leading-tight">
+            <span className="text-[11px] text-emerald-700 dark:text-emerald-300/90 whitespace-nowrap leading-tight">
               Environmental Assistant
             </span>
           </span>
@@ -864,31 +864,31 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
         <div
           role="dialog"
           aria-label="Wise AI Environmental Science Assistant"
-          className={`fixed z-50 flex flex-col overflow-hidden bg-[#07111F] text-slate-100 border border-emerald-500/30 shadow-[0_24px_64px_-12px_rgba(2,8,20,0.9),0_0_36px_rgba(16,185,129,0.16)] transition-all duration-200 ${
+          className={`fixed z-50 flex flex-col overflow-hidden bg-white dark:bg-[#07111F] text-[#0B192C] dark:text-slate-100 border border-slate-200 dark:border-emerald-500/30 shadow-[0_24px_64px_-12px_rgba(11,25,44,0.24)] dark:shadow-[0_24px_64px_-12px_rgba(2,8,20,0.9),0_0_36px_rgba(16,185,129,0.16)] transition-all duration-200 ${
             isExpanded
               ? 'inset-0 sm:inset-auto sm:bottom-5 sm:right-5 sm:w-[min(920px,calc(100vw-40px))] sm:h-[min(780px,calc(100vh-56px))] sm:rounded-2xl'
               : 'inset-0 sm:inset-auto sm:bottom-5 sm:right-5 sm:w-[440px] sm:h-[min(680px,calc(100vh-64px))] sm:rounded-2xl'
           }`}
         >
           {/* Subtle Top Emerald Accent Line */}
-          <div className="h-[2px] w-full bg-gradient-to-r from-emerald-500/20 via-emerald-400 to-teal-400/20 shrink-0" />
+          <div className="h-[2px] w-full bg-gradient-to-r from-emerald-500/20 via-emerald-500 dark:via-emerald-400 to-teal-400/20 shrink-0" />
 
           {/* Header */}
-          <header className="flex items-center justify-between gap-2 px-4 py-3 bg-[#0B192C]/95 border-b border-slate-800/90 shrink-0">
+          <header className="flex items-center justify-between gap-2 px-4 py-3 bg-slate-50 dark:bg-[#0B192C]/95 border-b border-slate-200 dark:border-slate-800/90 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.2)]">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/40 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 dark:shadow-[0_0_16px_rgba(16,185,129,0.2)]">
                 <WiseAiEmblem className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="font-display font-bold text-sm sm:text-[15px] text-white tracking-tight truncate">
+                  <h2 className="font-display font-bold text-sm sm:text-[15px] text-[#0B192C] dark:text-white tracking-tight truncate">
                     Wise AI
                   </h2>
-                  <span className="text-[11px] font-mono text-emerald-300/90 hidden sm:inline">
+                  <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300/90 hidden sm:inline">
                     Science Companion
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {activeConversation
                     ? activeConversation.title
                     : 'Waste, environmental & wastewater science'}
@@ -905,8 +905,8 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 aria-pressed={showHistory}
                 className={`p-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   showHistory
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/80 border border-transparent'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-400/35'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800/80 border border-transparent'
                 }`}
               >
                 <History className="w-4 h-4" />
@@ -917,7 +917,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 onClick={handleStartNewConversation}
                 title="New conversation"
                 aria-label="Start new conversation"
-                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
               >
                 <MessageSquarePlus className="w-4 h-4" />
               </button>
@@ -929,7 +929,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                   disabled={isDeleting}
                   title="Clear conversation"
                   aria-label="Clear active conversation"
-                  className="p-2 rounded-lg text-slate-300 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                  className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Eraser className="w-4 h-4" />
                 </button>
@@ -940,7 +940,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 onClick={() => setIsExpanded((prev) => !prev)}
                 title={isExpanded ? 'Compact view' : 'Expand view'}
                 aria-label={isExpanded ? 'Compact view' : 'Expand view'}
-                className="hidden sm:inline-flex p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+                className="hidden sm:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
               >
                 {isExpanded ? (
                   <Minimize2 className="w-4 h-4" />
@@ -954,7 +954,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 onClick={() => setIsOpen(false)}
                 title="Close Wise AI"
                 aria-label="Close Wise AI assistant"
-                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800/80 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -963,15 +963,15 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
           {/* Inline Clear Confirmation Banner (No window.confirm) */}
           {confirmClearOpen && (
-            <div className="px-4 py-2.5 bg-rose-950/60 border-b border-rose-500/35 flex items-center justify-between gap-3 shrink-0">
-              <p className="text-xs text-rose-100">
+            <div className="px-4 py-2.5 bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-500/35 flex items-center justify-between gap-3 shrink-0">
+              <p className="text-xs text-rose-900 dark:text-rose-100">
                 Clear this conversation and delete its saved messages?
               </p>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setConfirmClearOpen(false)}
-                  className="px-2.5 py-1 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -988,13 +988,13 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
           {/* Non-blocking Cloud Sync Notice */}
           {cloudNotice && (
-            <div className="px-4 py-2 bg-amber-950/50 border-b border-amber-500/30 flex items-center justify-between gap-2 text-[11.5px] text-amber-200 shrink-0">
+            <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-500/30 flex items-center justify-between gap-2 text-[11.5px] text-amber-900 dark:text-amber-200 shrink-0">
               <span>{cloudNotice}</span>
               <button
                 type="button"
                 onClick={() => setCloudNotice(null)}
                 aria-label="Dismiss notice"
-                className="text-amber-300 hover:text-white cursor-pointer"
+                className="text-amber-700 dark:text-amber-300 hover:text-[#0B192C] dark:hover:text-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1009,19 +1009,19 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 aria-label="Wise AI Conversation History"
                 className={`${
                   isExpanded
-                    ? 'w-72 shrink-0 border-r border-slate-800/90'
+                    ? 'w-72 shrink-0 border-r border-slate-200 dark:border-slate-800/90'
                     : 'absolute inset-0 z-20'
-                } bg-[#091526] flex flex-col min-h-0`}
+                } bg-slate-50 dark:bg-[#091526] flex flex-col min-h-0`}
               >
-                <div className="px-3.5 py-2.5 border-b border-slate-800/80 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Conversation History
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleStartNewConversation}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11.5px] font-medium text-emerald-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-400/30 text-[11.5px] font-medium text-emerald-800 dark:text-emerald-300 cursor-pointer"
                     >
                       <MessageSquarePlus className="w-3.5 h-3.5" />
                       New
@@ -1031,7 +1031,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                         type="button"
                         onClick={() => setShowHistory(false)}
                         aria-label="Close history"
-                        className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
+                        className="p-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-[#0B192C] dark:hover:text-white cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1041,20 +1041,20 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
                   {!user ? (
-                    <div className="p-4 rounded-xl bg-[#0F2138] border border-slate-800 text-center space-y-2.5">
-                      <p className="text-xs text-slate-300 leading-relaxed">
+                    <div className="p-4 rounded-xl bg-white dark:bg-[#0F2138] border border-slate-200 dark:border-slate-800 text-center space-y-2.5">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         Sign in with Google to save and revisit your environmental science conversations across sessions.
                       </p>
                       <button
                         type="button"
                         onClick={onSignIn}
-                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        className="w-full py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer"
                       >
                         Sign in with Google
                       </button>
                     </div>
                   ) : conversations.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-400">
+                    <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
                       No saved conversations yet. Ask Wise AI a question to start your research history.
                     </div>
                   ) : (
@@ -1066,8 +1066,8 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                           key={conv.id}
                           className={`group rounded-xl border transition-colors ${
                             isActive
-                              ? 'bg-emerald-500/12 border-emerald-400/40'
-                              : 'bg-[#0B192C]/60 border-slate-800/80 hover:border-slate-700'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/12 border-emerald-300 dark:border-emerald-400/40'
+                              : 'bg-white dark:bg-[#0B192C]/60 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-1.5 p-2.5">
@@ -1076,15 +1076,15 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                               onClick={() => handleSelectConversation(conv.id)}
                               className="flex-1 min-w-0 text-left cursor-pointer"
                             >
-                              <p className="text-xs font-semibold text-white truncate">
+                              <p className="text-xs font-semibold text-[#0B192C] dark:text-white truncate">
                                 {conv.title}
                               </p>
                               {conv.lastMessagePreview && (
-                                <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                                   {conv.lastMessagePreview}
                                 </p>
                               )}
-                              <div className="flex items-center gap-2 mt-1 text-[10.5px] font-mono text-slate-500 tabular-nums">
+                              <div className="flex items-center gap-2 mt-1 text-[10.5px] font-mono text-slate-500 dark:text-slate-500 tabular-nums">
                                 <span>{conv.messageCount} msgs</span>
                                 <span>·</span>
                                 <span>{formatConversationDate(conv.updatedAtMs)}</span>
@@ -1107,7 +1107,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                                   onClick={() => setPendingDeleteConvId(null)}
                                   title="Cancel"
                                   aria-label="Cancel delete conversation"
-                                  className="p-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                                  className="p-1.5 rounded-md bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer"
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -1118,7 +1118,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                                 onClick={() => setPendingDeleteConvId(conv.id)}
                                 title="Delete conversation"
                                 aria-label="Delete conversation"
-                                className="p-1.5 rounded-md text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                className="p-1.5 rounded-md text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1135,14 +1135,14 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
             {/* Chat Thread Viewport */}
             <div className="flex-1 flex flex-col min-w-0 min-h-0">
               {/* Scientific Depth Bar */}
-              <div className="px-4 py-2 bg-[#091526]/80 border-b border-slate-800/70 flex items-center justify-between gap-2 shrink-0">
-                <span className="text-[11px] font-medium text-slate-400">
+              <div className="px-4 py-2 bg-slate-50/90 dark:bg-[#091526]/80 border-b border-slate-200 dark:border-slate-800/70 flex items-center justify-between gap-2 shrink-0">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   Explanation Depth
                 </span>
                 <div
                   role="group"
                   aria-label="Explanation depth level"
-                  className="inline-flex rounded-lg bg-[#07111F] p-0.5 border border-slate-800"
+                  className="inline-flex rounded-lg bg-slate-200/70 dark:bg-[#07111F] p-0.5 border border-slate-200 dark:border-slate-800"
                 >
                   {DEPTH_OPTIONS.map((opt) => {
                     const active = depth === opt.id;
@@ -1154,8 +1154,8 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                         onClick={() => setDepth(opt.id)}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
-                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                            ? 'bg-white dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-400/35 shadow-xs dark:shadow-none'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-[#0B192C] dark:hover:text-slate-200 border border-transparent'
                         }`}
                       >
                         {opt.label}
@@ -1170,18 +1170,18 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 {isEmptyThread ? (
                   <div className="space-y-5 py-1">
                     {/* Welcome Card */}
-                    <div className="rounded-2xl bg-gradient-to-br from-[#0F2138] to-[#0B192C] border border-emerald-500/25 p-4 shadow-[0_0_28px_rgba(16,185,129,0.08)]">
+                    <div className="rounded-2xl bg-gradient-to-br from-emerald-50/80 to-slate-50 dark:from-[#0F2138] dark:to-[#0B192C] border border-emerald-200 dark:border-emerald-500/25 p-4 dark:shadow-[0_0_28px_rgba(16,185,129,0.08)]">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/40 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
                           <WiseAiEmblem className="w-5 h-5" />
                         </div>
                         <div className="space-y-1.5">
                           {displayName && (
-                            <p className="text-xs font-semibold text-emerald-300">
+                            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                               Welcome back, {displayName}
                             </p>
                           )}
-                          <p className="text-[13.5px] leading-relaxed text-slate-100">
+                          <p className="text-[13.5px] leading-relaxed text-slate-800 dark:text-slate-100">
                             {WELCOME_MESSAGE}
                           </p>
                         </div>
@@ -1189,14 +1189,14 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                     </div>
 
                     {!user && (
-                      <div className="rounded-xl bg-[#0B192C] border border-slate-800 px-3.5 py-3 flex items-center justify-between gap-3">
-                        <p className="text-xs text-slate-300 leading-snug">
+                      <div className="rounded-xl bg-slate-50 dark:bg-[#0B192C] border border-slate-200 dark:border-slate-800 px-3.5 py-3 flex items-center justify-between gap-3">
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
                           Sign in with Google to ask Wise AI questions and keep your conversation history.
                         </p>
                         <button
                           type="button"
                           onClick={onSignIn}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition-colors cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition-colors cursor-pointer"
                         >
                           Sign in
                         </button>
@@ -1205,8 +1205,8 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
                     {/* Suggested Prompts */}
                     <div className="space-y-2">
-                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-slate-400">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                         <span>Suggested Environmental Topics</span>
                       </div>
                       <div className="grid grid-cols-1 gap-2">
@@ -1215,12 +1215,12 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                             key={item.label}
                             type="button"
                             onClick={() => void sendPrompt(item.prompt)}
-                            className="text-left px-3.5 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#10243E] border border-slate-800 hover:border-emerald-400/40 transition-all group cursor-pointer"
+                            className="text-left px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50/70 dark:bg-[#0B192C] dark:hover:bg-[#10243E] border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-400/40 transition-all group cursor-pointer"
                           >
-                            <span className="block text-[11px] font-semibold text-emerald-300 mb-0.5">
+                            <span className="block text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 mb-0.5">
                               {item.label}
                             </span>
-                            <span className="block text-xs text-slate-200 group-hover:text-white leading-snug">
+                            <span className="block text-xs text-slate-700 dark:text-slate-200 group-hover:text-[#0B192C] dark:group-hover:text-white leading-snug">
                               {item.prompt}
                             </span>
                           </button>
@@ -1241,7 +1241,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                           }`}
                         >
                           {!isUser && (
-                            <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-300 shrink-0 mt-0.5">
+                            <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/35 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5">
                               <WiseAiEmblem className="w-4 h-4" />
                             </div>
                           )}
@@ -1249,8 +1249,8 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                           <div
                             className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${
                               isUser
-                                ? 'bg-emerald-950/75 border border-emerald-400/35 text-white rounded-tr-sm'
-                                : 'bg-[#0F2138] border border-slate-800 text-slate-100 rounded-tl-sm'
+                                ? 'bg-[#0B192C] border border-[#1E3252] dark:bg-emerald-950/75 dark:border-emerald-400/35 text-white rounded-tr-sm'
+                                : 'bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-sm'
                             }`}
                           >
                             {isUser ? (
@@ -1264,7 +1264,9 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                             {timeStr && (
                               <div
                                 className={`mt-1.5 flex items-center gap-1 text-[10px] font-mono tabular-nums ${
-                                  isUser ? 'justify-end text-emerald-300/75' : 'text-slate-400'
+                                  isUser
+                                    ? 'justify-end text-emerald-300/90 dark:text-emerald-300/75'
+                                    : 'text-slate-500 dark:text-slate-400'
                                 }`}
                               >
                                 <Clock className="w-2.5 h-2.5" />
@@ -1279,16 +1281,16 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                     {/* Typing Indicator */}
                     {isGenerating && (
                       <div className="flex gap-2.5 justify-start">
-                        <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-300 shrink-0 mt-0.5">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/35 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5">
                           <WiseAiEmblem className="w-4 h-4" />
                         </div>
-                        <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-[#0F2138] border border-emerald-500/25 flex items-center gap-2.5">
+                        <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-slate-50 dark:bg-[#0F2138] border border-emerald-200 dark:border-emerald-500/25 flex items-center gap-2.5">
                           <span className="flex items-center gap-1" aria-hidden="true">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:0ms]" />
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:150ms]" />
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:300ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-bounce [animation-delay:0ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-bounce [animation-delay:150ms]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-bounce [animation-delay:300ms]" />
                           </span>
-                          <span className="text-xs text-slate-300">
+                          <span className="text-xs text-slate-600 dark:text-slate-300">
                             {isCreatingConversation
                               ? 'Starting conversation…'
                               : 'Wise AI is analyzing your question…'}
@@ -1301,8 +1303,8 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
 
                 {/* Inline Error Message with Retry */}
                 {errorState && (
-                  <div className="rounded-xl bg-rose-950/45 border border-rose-500/35 p-3 space-y-2">
-                    <p className="text-xs text-rose-100 leading-relaxed">
+                  <div className="rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-500/35 p-3 space-y-2">
+                    <p className="text-xs text-rose-900 dark:text-rose-100 leading-relaxed">
                       {errorState.message}
                     </p>
                     <div className="flex items-center gap-2">
@@ -1310,7 +1312,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                         <button
                           type="button"
                           onClick={onSignIn}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
                         >
                           Sign in with Google
                         </button>
@@ -1318,7 +1320,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                         <button
                           type="button"
                           onClick={handleRetryFailedPrompt}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           Retry
@@ -1327,7 +1329,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                       <button
                         type="button"
                         onClick={() => setErrorState(null)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white cursor-pointer"
                       >
                         Dismiss
                       </button>
@@ -1341,9 +1343,9 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
               {/* Composer */}
               <form
                 onSubmit={handleFormSubmit}
-                className="p-3 bg-[#0B192C]/95 border-t border-slate-800/90 shrink-0"
+                className="p-3 bg-slate-50 dark:bg-[#0B192C]/95 border-t border-slate-200 dark:border-slate-800/90 shrink-0"
               >
-                <div className="rounded-xl bg-[#07111F] border border-slate-700/80 focus-within:border-emerald-400/70 focus-within:shadow-[0_0_18px_rgba(16,185,129,0.16)] transition-all p-2 flex items-end gap-2">
+                <div className="rounded-xl bg-white dark:bg-[#07111F] border border-slate-300 dark:border-slate-700/80 focus-within:border-emerald-600 dark:focus-within:border-emerald-400/70 focus-within:shadow-[0_0_16px_rgba(16,185,129,0.12)] dark:focus-within:shadow-[0_0_18px_rgba(16,185,129,0.16)] transition-all p-2 flex items-end gap-2">
                   <textarea
                     ref={textareaRef}
                     rows={1}
@@ -1353,7 +1355,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                     onKeyDown={handleTextareaKeyDown}
                     placeholder="Ask about waste sorting, sewage treatment, ecosystems…"
                     aria-label="Ask Wise AI a question"
-                    className="flex-1 bg-transparent text-[13.5px] text-white placeholder:text-slate-500 resize-none outline-none px-1.5 py-1.5 max-h-[140px] leading-relaxed"
+                    className="flex-1 bg-transparent text-[13.5px] text-[#0B192C] dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none outline-none px-1.5 py-1.5 max-h-[140px] leading-relaxed"
                   />
 
                   {isGenerating ? (
@@ -1361,7 +1363,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                       type="button"
                       onClick={handleStopGenerating}
                       aria-label="Stop generating response"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 transition-colors cursor-pointer min-h-[38px]"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 transition-colors cursor-pointer min-h-[38px]"
                     >
                       <Square className="w-3.5 h-3.5 fill-current" />
                       <span>Stop</span>
@@ -1371,7 +1373,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                       type="submit"
                       disabled={!inputValue.trim()}
                       aria-label="Send message to Wise AI"
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-[#07111F] font-semibold shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 text-white dark:text-[#07111F] font-semibold shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed"
                     >
                       <ArrowUp className="w-4 h-4 stroke-[2.5]" />
                     </button>
@@ -1381,7 +1383,7 @@ export function WiseAiAssistant({ user, onSignIn }: WiseAiAssistantProps) {
                 <div className="mt-1.5 px-1 flex items-center justify-between text-[10.5px] text-slate-500">
                   <span>Enter to send · Shift+Enter for new line</span>
                   {inputValue.length > 2800 && (
-                    <span className="font-mono tabular-nums text-amber-400">
+                    <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">
                       {inputValue.length}/4000
                     </span>
                   )}

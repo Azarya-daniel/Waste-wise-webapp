@@ -101,13 +101,13 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
         <div className="max-w-3xl">
-          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
             Module 08 · Measurable Source Reduction &amp; Civic Action
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
             EcoChallenge
           </h1>
-          <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+          <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Commit to verified waste-reduction, contamination-prevention, and
             citizen-science milestones. Every action explains the underlying
             environmental physics or chemistry.
@@ -118,7 +118,7 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
           <button
             type="button"
             onClick={onSignIn}
-            className="px-4 py-2.5 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-4 py-2.5 bg-[#0B192C] dark:bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Sign In to Sync Progress
           </button>
@@ -126,28 +126,28 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
       </div>
 
       {syncError && (
-        <div className="mb-6 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+        <div className="mb-6 p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-800 dark:text-rose-200">
           {syncError}
         </div>
       )}
 
       {/* Progress & Badges Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
-        <div className="lg:col-span-5 bg-[#0B192C] text-white rounded-xl p-6 border border-[#1E3252]">
-          <p className="text-xs font-mono uppercase tracking-wider text-emerald-300">
+        <div className="lg:col-span-5 bg-slate-50 dark:bg-[#0B192C] text-[#0B192C] dark:text-white rounded-xl p-6 border border-slate-200 dark:border-[#1E3252] transition-colors">
+          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
             Cumulative Impact Points
           </p>
           <div className="mt-2 flex items-baseline gap-3">
             <span className="font-mono tabular-nums text-4xl font-bold">
               {totalPoints}
             </span>
-            <span className="text-xs text-slate-300">
+            <span className="text-xs text-slate-500 dark:text-slate-300">
               / {ECO_CHALLENGES.reduce((s, c) => s + c.points, 0)} max pts
             </span>
           </div>
-          <div className="mt-4 h-2.5 bg-[#162B47] rounded-full overflow-hidden">
+          <div className="mt-4 h-2.5 bg-slate-200 dark:bg-[#162B47] rounded-full overflow-hidden">
             <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-200"
+              className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full transition-all duration-200"
               style={{
                 width: `${
                   (totalPoints /
@@ -157,14 +157,14 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
               }}
             />
           </div>
-          <p className="mt-3 text-xs text-slate-300 font-mono tabular-nums">
+          <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
             {completedIds.length} of {ECO_CHALLENGES.length} challenges
             completed · {unlockedBadges.length} badges unlocked
           </p>
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
-          <h2 className="font-display text-base font-semibold text-[#0B192C] mb-3">
+        <div className="lg:col-span-7 bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 transition-colors">
+          <h2 className="font-display text-base font-semibold text-[#0B192C] dark:text-white mb-3">
             Achievement Badges
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -173,15 +173,15 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
               return (
                 <div
                   key={badge.id}
-                  className={`p-3.5 rounded-lg border flex items-start gap-3 ${
+                  className={`p-3.5 rounded-lg border flex items-start gap-3 transition-colors ${
                     earned
-                      ? 'bg-emerald-50/80 border-emerald-300 text-[#0B192C]'
-                      : 'bg-slate-50 border-slate-200 text-slate-500'
+                      ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-500/40 text-[#0B192C] dark:text-emerald-100'
+                      : 'bg-slate-50 dark:bg-[#0F2138] border-slate-200 dark:border-[#1E3252] text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   <Award
                     className={`w-5 h-5 shrink-0 mt-0.5 ${
-                      earned ? 'text-emerald-700' : 'text-slate-400'
+                      earned ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                     }`}
                   />
                   <div>
@@ -201,7 +201,7 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
       </div>
 
       {/* Filter Segmented Bar */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg overflow-x-auto mb-6 w-fit max-w-full">
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#0B192C] border border-transparent dark:border-[#1E3252] rounded-lg overflow-x-auto mb-6 w-fit max-w-full transition-colors">
         {pillars.map((p) => (
           <button
             key={p}
@@ -209,8 +209,8 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
             onClick={() => setPillarFilter(p)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               pillarFilter === p
-                ? 'bg-white text-[#0B192C] shadow-sm'
-                : 'text-slate-600 hover:text-[#0B192C]'
+                ? 'bg-white dark:bg-[#132642] text-[#0B192C] dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-[#0B192C] dark:hover:text-white'
             }`}
           >
             {p}
@@ -226,40 +226,42 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
           return (
             <div
               key={item.id}
-              className={`bg-white border rounded-xl p-6 flex flex-col justify-between transition-colors ${
-                done ? 'border-emerald-500 bg-emerald-50/20' : 'border-slate-200'
+              className={`bg-white dark:bg-[#0B192C] border rounded-xl p-6 flex flex-col justify-between transition-colors ${
+                done
+                  ? 'border-emerald-500 bg-emerald-50/20 dark:border-emerald-400/60 dark:bg-emerald-950/25'
+                  : 'border-slate-200 dark:border-[#1E3252]'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs font-mono mb-2">
-                  <span className="text-emerald-700 font-semibold">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                     {item.pillar}
                   </span>
-                  <span className="tabular-nums text-slate-500">
+                  <span className="tabular-nums text-slate-500 dark:text-slate-400">
                     +{item.points} pts
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-semibold text-[#0B192C]">
+                <h3 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white">
                   {item.title}
                 </h3>
-                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   {item.scientificRationale}
                 </p>
-                <p className="mt-3 text-xs text-slate-500">
-                  <strong className="text-[#0B192C]">Verification:</strong>{' '}
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  <strong className="text-[#0B192C] dark:text-slate-200">Verification:</strong>{' '}
                   {item.verificationStep}
                 </p>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-slate-100 flex justify-end">
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-[#1E3252] flex justify-end">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void toggleChallenge(item.id)}
                   className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-60 ${
                     done
-                      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                      : 'bg-slate-100 text-[#0B192C] hover:bg-slate-200'
+                      ? 'bg-emerald-700 dark:bg-emerald-600 text-white hover:bg-emerald-800 dark:hover:bg-emerald-500'
+                      : 'bg-slate-100 dark:bg-[#0F2138] text-[#0B192C] dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-[#163052]'
                   }`}
                 >
                   {done ? (

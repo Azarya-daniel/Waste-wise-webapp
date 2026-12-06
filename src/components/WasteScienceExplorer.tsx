@@ -67,8 +67,8 @@ function SpiderRadarChart({
             key={lvl}
             points={ring}
             fill="none"
-            stroke="#CBD5E1"
             strokeWidth="1"
+            className="stroke-slate-300 dark:stroke-[#263E63]"
           />
         );
       })}
@@ -83,15 +83,15 @@ function SpiderRadarChart({
               y1={cy}
               x2={end.x}
               y2={end.y}
-              stroke="#CBD5E1"
               strokeWidth="1"
+              className="stroke-slate-300 dark:stroke-[#263E63]"
             />
             <text
               x={labelPt.x}
               y={labelPt.y}
               textAnchor="middle"
               dominantBaseline="middle"
-              className="fill-slate-600 font-mono text-[9px] font-semibold"
+              className="fill-slate-600 dark:fill-slate-400 font-mono text-[9px] font-semibold"
             >
               {axis.label}
             </text>
@@ -101,16 +101,14 @@ function SpiderRadarChart({
 
       <polygon
         points={polygonPoints(secondary.comparisonScores)}
-        fill="rgba(11, 25, 44, 0.12)"
-        stroke="#0B192C"
         strokeWidth="1.75"
         strokeDasharray="4 3"
+        className="fill-[#0B192C]/12 stroke-[#0B192C] dark:fill-sky-400/20 dark:stroke-sky-400"
       />
       <polygon
         points={polygonPoints(primary.comparisonScores)}
-        fill="rgba(5, 150, 105, 0.24)"
-        stroke="#059669"
         strokeWidth="2"
+        className="fill-emerald-600/25 stroke-emerald-600 dark:fill-emerald-400/25 dark:stroke-emerald-400"
       />
     </svg>
   );
@@ -137,13 +135,13 @@ export const WasteScienceExplorer: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="max-w-3xl mb-8">
-        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
           Module 02 · Material Chemistry &amp; Engineering Reference
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
           Waste Science Explorer
         </h1>
-        <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+        <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Investigate molecular structures, thermal melting transitions,
           degradation kinetics, and industrial recovery workflows across plastic
           polymers, metals, glass, cellulose fibers, organics, and e-waste.
@@ -151,7 +149,7 @@ export const WasteScienceExplorer: React.FC = () => {
       </div>
 
       {/* Category Filter Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg overflow-x-auto mb-8 w-fit max-w-full">
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#0B192C] dark:border dark:border-[#1E3252] rounded-lg overflow-x-auto mb-8 w-fit max-w-full">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
@@ -166,8 +164,8 @@ export const WasteScienceExplorer: React.FC = () => {
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               categoryFilter === cat
-                ? 'bg-white text-[#0B192C] shadow-sm'
-                : 'text-slate-600 hover:text-[#0B192C]'
+                ? 'bg-white dark:bg-emerald-600 text-[#0B192C] dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white'
             }`}
           >
             {cat}
@@ -187,13 +185,13 @@ export const WasteScienceExplorer: React.FC = () => {
                 onClick={() => setSelectedId(item.id)}
                 className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#0B192C] text-white border-[#0B192C]'
-                    : 'bg-white text-[#0B192C] border-slate-200 hover:border-emerald-500'
+                    ? 'bg-[#0B192C] text-white border-[#0B192C] dark:bg-[#11223A] dark:border-emerald-400/60'
+                    : 'bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-slate-100 border-slate-200 dark:border-[#1E3252] hover:border-emerald-500 dark:hover:border-emerald-400'
                 }`}
               >
                 <div
                   className={`text-xs font-mono ${
-                    active ? 'text-emerald-300' : 'text-emerald-700'
+                    active ? 'text-emerald-300' : 'text-emerald-700 dark:text-emerald-300'
                   }`}
                 >
                   {item.code} · {item.category}
@@ -203,7 +201,7 @@ export const WasteScienceExplorer: React.FC = () => {
                 </div>
                 <div
                   className={`text-xs font-mono mt-1 ${
-                    active ? 'text-slate-300' : 'text-slate-500'
+                    active ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {item.chemicalFormula}
@@ -215,52 +213,52 @@ export const WasteScienceExplorer: React.FC = () => {
 
         {/* Right Detail & Comparison */}
         <div className="lg:col-span-8 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200 dark:border-[#1E3252]">
               <div>
-                <p className="text-xs font-mono text-emerald-700">
+                <p className="text-xs font-mono text-emerald-700 dark:text-emerald-300">
                   {activeMaterial.code} · {activeMaterial.recyclabilityTier}
                 </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] mt-1">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white mt-1">
                   {activeMaterial.name}
                 </h2>
               </div>
-              <div className="font-mono text-sm bg-slate-100 px-3.5 py-2 rounded-lg text-[#0B192C]">
+              <div className="font-mono text-sm bg-slate-100 dark:bg-[#0F2138] dark:border dark:border-[#243B5E] px-3.5 py-2 rounded-lg text-[#0B192C] dark:text-emerald-300">
                 {activeMaterial.chemicalFormula}
               </div>
             </div>
 
             {/* Key Scientific Specs Table */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E]">
+                <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Density Range
                 </p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#0B192C] tabular-nums">
+                <p className="mt-1 font-mono text-sm font-semibold text-[#0B192C] dark:text-white tabular-nums">
                   {activeMaterial.densityRange}
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E]">
+                <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Thermal Transitions
                 </p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#0B192C] tabular-nums">
+                <p className="mt-1 font-mono text-sm font-semibold text-[#0B192C] dark:text-white tabular-nums">
                   {activeMaterial.thermalBehavior}
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E]">
+                <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Degradation Timescale
                 </p>
-                <p className="mt-1 text-sm text-[#0B192C]">
+                <p className="mt-1 text-sm text-[#0B192C] dark:text-slate-100">
                   {activeMaterial.degradationRange}
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-emerald-50/70 border border-emerald-200">
-                <p className="text-xs font-mono uppercase tracking-wider text-emerald-800">
+              <div className="p-4 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30">
+                <p className="text-xs font-mono uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                   Recycling Energy Balance
                 </p>
-                <p className="mt-1 text-sm font-medium text-[#0B192C]">
+                <p className="mt-1 text-sm font-medium text-[#0B192C] dark:text-emerald-100">
                   {activeMaterial.recyclingEnergySavings}
                 </p>
               </div>
@@ -268,41 +266,41 @@ export const WasteScienceExplorer: React.FC = () => {
 
             <div className="space-y-4">
               <div>
-                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Molecular Architecture
                 </h3>
-                <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
                   {activeMaterial.molecularSummary}
                 </p>
               </div>
 
               <div>
-                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Industrial Recovery &amp; Reprocessing Sequence
                 </h3>
-                <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
                   {activeMaterial.recyclingProcess}
                 </p>
               </div>
 
               <div>
-                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Environmental &amp; Ecotoxicological Effects
                 </h3>
-                <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
                   {activeMaterial.environmentalImpact}
                 </p>
               </div>
 
               <div>
-                <h3 className="text-xs font-mono uppercase tracking-wider text-amber-800 mb-2">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-2">
                   Contamination &amp; Sorting Failure Modes
                 </h3>
                 <ul className="space-y-2">
                   {activeMaterial.contaminationRisks.map((risk) => (
                     <li
                       key={risk}
-                      className="text-sm text-slate-700 bg-amber-50/60 border border-amber-200 rounded-lg px-3.5 py-2.5"
+                      className="text-sm text-slate-700 dark:text-amber-100 bg-amber-50/60 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/35 rounded-lg px-3.5 py-2.5"
                     >
                       {risk}
                     </li>
@@ -313,13 +311,13 @@ export const WasteScienceExplorer: React.FC = () => {
           </div>
 
           {/* Interactive Material Radar Comparison */}
-          <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
-                <h3 className="font-display text-xl font-semibold text-[#0B192C]">
+                <h3 className="font-display text-xl font-semibold text-[#0B192C] dark:text-white">
                   Multi-Parameter Material Comparison
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Relative engineering indices (0–100 scale) comparing{' '}
                   {activeMaterial.code} against a reference material.
                 </p>
@@ -327,7 +325,7 @@ export const WasteScienceExplorer: React.FC = () => {
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="compare-material"
-                  className="text-xs font-medium text-slate-600 whitespace-nowrap"
+                  className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
                 >
                   Compare with:
                 </label>
@@ -335,7 +333,7 @@ export const WasteScienceExplorer: React.FC = () => {
                   id="compare-material"
                   value={compareId}
                   onChange={(e) => setCompareId(e.target.value)}
-                  className="px-3 py-1.5 text-xs font-medium bg-slate-50 border border-slate-300 rounded-lg text-[#0B192C]"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] rounded-lg text-[#0B192C] dark:text-slate-100"
                 >
                   {MATERIAL_ENCYCLOPEDIA.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -353,20 +351,20 @@ export const WasteScienceExplorer: React.FC = () => {
                   secondary={compareMaterial}
                 />
                 <div className="mt-2 flex items-center justify-center gap-6 text-xs">
-                  <span className="inline-flex items-center gap-2 text-emerald-800 font-medium">
-                    <span className="w-3 h-0.5 bg-emerald-600 inline-block" />
+                  <span className="inline-flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-medium">
+                    <span className="w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400 inline-block" />
                     {activeMaterial.code}
                   </span>
-                  <span className="inline-flex items-center gap-2 text-[#0B192C] font-medium">
-                    <span className="w-3 h-0.5 border-t-2 border-dashed border-[#0B192C] inline-block" />
+                  <span className="inline-flex items-center gap-2 text-[#0B192C] dark:text-sky-300 font-medium">
+                    <span className="w-3 h-0.5 border-t-2 border-dashed border-[#0B192C] dark:border-sky-400 inline-block" />
                     {compareMaterial.code}
                   </span>
                 </div>
               </div>
 
               <div className="md:col-span-6">
-                <table className="w-full text-xs sm:text-sm border border-slate-200 rounded-lg overflow-hidden">
-                  <thead className="bg-slate-50 text-slate-600">
+                <table className="w-full text-xs sm:text-sm border border-slate-200 dark:border-[#1E3252] rounded-lg overflow-hidden">
+                  <thead className="bg-slate-50 dark:bg-[#0F2138] text-slate-600 dark:text-slate-300">
                     <tr>
                       <th className="py-2 px-3 text-left font-medium">Index</th>
                       <th className="py-2 px-3 text-right font-mono">
@@ -377,48 +375,48 @@ export const WasteScienceExplorer: React.FC = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 font-mono tabular-nums">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E3252] font-mono tabular-nums">
                     <tr>
-                      <td className="py-2 px-3 font-sans text-slate-700">
+                      <td className="py-2 px-3 font-sans text-slate-700 dark:text-slate-300">
                         Circularity Potential
                       </td>
-                      <td className="py-2 px-3 text-right text-emerald-700 font-semibold">
+                      <td className="py-2 px-3 text-right text-emerald-700 dark:text-emerald-300 font-semibold">
                         {activeMaterial.comparisonScores.circularity}
                       </td>
-                      <td className="py-2 px-3 text-right text-[#0B192C]">
+                      <td className="py-2 px-3 text-right text-[#0B192C] dark:text-sky-300">
                         {compareMaterial.comparisonScores.circularity}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-2 px-3 font-sans text-slate-700">
+                      <td className="py-2 px-3 font-sans text-slate-700 dark:text-slate-300">
                         Embodied Energy Retained
                       </td>
-                      <td className="py-2 px-3 text-right text-emerald-700 font-semibold">
+                      <td className="py-2 px-3 text-right text-emerald-700 dark:text-emerald-300 font-semibold">
                         {activeMaterial.comparisonScores.energyRetention}
                       </td>
-                      <td className="py-2 px-3 text-right text-[#0B192C]">
+                      <td className="py-2 px-3 text-right text-[#0B192C] dark:text-sky-300">
                         {compareMaterial.comparisonScores.energyRetention}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-2 px-3 font-sans text-slate-700">
+                      <td className="py-2 px-3 font-sans text-slate-700 dark:text-slate-300">
                         Marine Persistence Risk
                       </td>
-                      <td className="py-2 px-3 text-right text-emerald-700 font-semibold">
+                      <td className="py-2 px-3 text-right text-emerald-700 dark:text-emerald-300 font-semibold">
                         {activeMaterial.comparisonScores.marinePersistence}
                       </td>
-                      <td className="py-2 px-3 text-right text-[#0B192C]">
+                      <td className="py-2 px-3 text-right text-[#0B192C] dark:text-sky-300">
                         {compareMaterial.comparisonScores.marinePersistence}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-2 px-3 font-sans text-slate-700">
+                      <td className="py-2 px-3 font-sans text-slate-700 dark:text-slate-300">
                         Sorting Complexity
                       </td>
-                      <td className="py-2 px-3 text-right text-emerald-700 font-semibold">
+                      <td className="py-2 px-3 text-right text-emerald-700 dark:text-emerald-300 font-semibold">
                         {activeMaterial.comparisonScores.sortingDifficulty}
                       </td>
-                      <td className="py-2 px-3 text-right text-[#0B192C]">
+                      <td className="py-2 px-3 text-right text-[#0B192C] dark:text-sky-300">
                         {compareMaterial.comparisonScores.sortingDifficulty}
                       </td>
                     </tr>

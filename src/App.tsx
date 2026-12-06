@@ -231,10 +231,10 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0B192C]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#07111F] text-[#0B192C] dark:text-slate-100 transition-colors duration-200">
 
       {authError && (
-        <div className="bg-rose-50 border-b border-rose-200 text-rose-900 px-4 py-2 text-xs text-center flex items-center justify-center gap-3">
+        <div className="bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-500/35 text-rose-900 dark:text-rose-200 px-4 py-2 text-xs text-center flex items-center justify-center gap-3">
           <span>{authError}</span>
           <button
             type="button"

@@ -9,7 +9,28 @@
     <meta property="og:description" content="Identify waste materials scientifically with Gemini AI, model lifecycle impacts, explore polymer chemistry, and track community waste hotspots." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0B192C" />
+    <meta name="theme-color" content="#F8FAFC" />
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('wastewise-theme');
+          var theme =
+            stored === 'light' || stored === 'dark'
+              ? stored
+              : window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          var root = document.documentElement;
+          root.classList.toggle('dark', theme === 'dark');
+          root.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#07111F' : '#F8FAFC');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/aistudio/favicon-32x32_ec571683.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/aistudio/favicon-16x16_6b8edf9f.png" />
@@ -19,7 +40,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-[#F8FAFC] text-[#0B192C] antialiased selection:bg-emerald-200 selection:text-[#0B192C]">
+  <body class="bg-[#F8FAFC] dark:bg-[#07111F] text-[#0B192C] dark:text-slate-100 antialiased selection:bg-emerald-200 dark:selection:bg-emerald-500/35 selection:text-[#0B192C] dark:selection:text-emerald-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

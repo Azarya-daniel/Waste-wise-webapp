@@ -121,21 +121,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onQuickAnalyzeSpecimen,
 }) => {
   return (
-    <div className="bg-[#F8FAFC]">
+    <div className="bg-[#F8FAFC] dark:bg-[#07111F] transition-colors duration-200">
       {/* Hero Section */}
-      <section className="bg-[#0B192C] text-white border-b border-[#1E3252]">
+      <section className="bg-white dark:bg-[#0B192C] text-[#0B192C] dark:text-white border-b border-slate-200 dark:border-[#1E3252] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
             {/* Left Copy Column */}
             <div className="lg:col-span-6 flex flex-col justify-between">
               <div>
-                <p className="text-xs font-mono tracking-wider uppercase text-emerald-300 mb-4">
+                <p className="text-xs font-mono tracking-wider uppercase text-emerald-700 dark:text-emerald-300 mb-4">
                   Environmental Material Intelligence Platform
                 </p>
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-bold leading-[1.08] tracking-tight text-white [text-wrap:balance]">
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-bold leading-[1.08] tracking-tight text-[#0B192C] dark:text-white [text-wrap:balance]">
                   Decipher the material science behind every piece of waste.
                 </h1>
-                <p className="mt-6 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+                <p className="mt-6 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                   Humanity generates over two billion tonnes of municipal waste
                   each year, yet most discarded materials remain misclassified
                   or misunderstood. WasteWise unites Gemini multimodal vision,
@@ -147,7 +147,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('intelligence')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <ScanLine className="w-4 h-4" />
                     Launch AI Waste Scanner
@@ -156,14 +156,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('observatory')}
-                    className="inline-flex items-center gap-2 px-5 py-3.5 bg-[#132642] hover:bg-[#1B3357] border border-[#28426B] text-slate-100 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#0B192C] dark:bg-[#132642] dark:hover:bg-[#1B3357] dark:border-[#28426B] dark:text-slate-100 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Explore Global Observatory
                   </button>
                 </div>
               </div>
 
-              <div className="mt-10 pt-6 border-t border-[#1E3252] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
+              <div className="mt-10 pt-6 border-t border-slate-200 dark:border-[#1E3252] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
                 <span>Multimodal Polymer Recognition</span>
                 <span aria-hidden="true">·</span>
                 <span>Transparent EPA WARM &amp; IPCC Factors</span>
@@ -174,7 +174,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             {/* Right Visual Column */}
             <div className="lg:col-span-6 flex">
-              <div className="relative w-full min-h-[340px] lg:min-h-[460px] rounded-xl overflow-hidden border border-[#1E3252] bg-[#11223A]">
+              <div className="relative w-full min-h-[340px] lg:min-h-[460px] rounded-xl overflow-hidden border border-slate-200 dark:border-[#1E3252] bg-slate-900 dark:bg-[#11223A]">
                 <img
                   src="/src/assets/images/hero_wastewise_lab_1796322768279.jpg"
                   alt="Circular materials research laboratory with polymer pellet jars and indoor botanical wall"
@@ -199,50 +199,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Full-Width 4-Column Verified Baseline Strip */}
-      <section className="bg-white border-b border-slate-200">
+      <section className="bg-slate-50 dark:bg-[#07111F] border-b border-slate-200 dark:border-[#1E3252] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="pb-4 sm:pb-0 sm:border-r border-slate-200 sm:pr-6">
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+            <div className="pb-4 sm:pb-0 sm:border-r border-slate-200 dark:border-[#1E3252] sm:pr-6">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Annual Municipal Waste
               </p>
-              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C]">
-                2.01B <span className="text-sm font-normal text-slate-500">tonnes/yr</span>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C] dark:text-white">
+                2.01B <span className="text-sm font-normal text-slate-500 dark:text-slate-400">tonnes/yr</span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 World Bank What a Waste 2.0 baseline
               </p>
             </div>
-            <div className="pb-4 sm:pb-0 lg:border-r border-slate-200 lg:pr-6">
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+            <div className="pb-4 sm:pb-0 lg:border-r border-slate-200 dark:border-[#1E3252] lg:pr-6">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Global Recycling &amp; Compost
               </p>
-              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-emerald-700">
-                19.0 <span className="text-sm font-normal text-slate-500">%</span>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-emerald-700 dark:text-emerald-300">
+                19.0 <span className="text-sm font-normal text-slate-500 dark:text-slate-400">%</span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Recovered globally across material streams
               </p>
             </div>
-            <div className="pb-4 sm:pb-0 sm:border-r border-slate-200 sm:pr-6">
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+            <div className="pb-4 sm:pb-0 sm:border-r border-slate-200 dark:border-[#1E3252] sm:pr-6">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Unmanaged Open Dumping
               </p>
-              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C]">
-                33.0 <span className="text-sm font-normal text-slate-500">%</span>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-[#0B192C] dark:text-white">
+                33.0 <span className="text-sm font-normal text-slate-500 dark:text-slate-400">%</span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 High-risk leakage into soils &amp; waterways
               </p>
             </div>
             <div>
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Secondary Aluminum Savings
               </p>
-              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-emerald-700">
-                95 <span className="text-sm font-normal text-slate-500">% energy</span>
+              <p className="mt-2 font-mono tabular-nums text-3xl font-bold text-emerald-700 dark:text-emerald-300">
+                95 <span className="text-sm font-normal text-slate-500 dark:text-slate-400">% energy</span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Remelting vs. primary bauxite electrolysis
               </p>
             </div>
@@ -254,17 +254,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
               Live Gemini Vision Pipeline
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
               Test AI Waste Intelligence on Verified Lab Specimens
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('intelligence')}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 whitespace-nowrap shrink-0 cursor-pointer"
           >
             Upload your own photo
             <ArrowRight className="w-4 h-4" />
@@ -279,9 +279,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={() =>
                 onQuickAnalyzeSpecimen(specimen.image, specimen.title)
               }
-              className="group text-left bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-emerald-500 transition-colors cursor-pointer flex flex-col"
+              className="group text-left bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl overflow-hidden hover:border-emerald-500 dark:hover:border-emerald-400 transition-colors cursor-pointer flex flex-col"
             >
-              <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
+              <div className="aspect-[4/3] bg-slate-100 dark:bg-[#0F2138] overflow-hidden">
                 <img
                   src={specimen.image}
                   alt={specimen.title}
@@ -291,14 +291,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <div className="p-4 flex-1 flex flex-col justify-between">
                 <div>
-                  <h3 className="font-display text-base font-semibold text-[#0B192C]">
+                  <h3 className="font-display text-base font-semibold text-[#0B192C] dark:text-white">
                     {specimen.title}
                   </h3>
-                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {specimen.material}
                   </p>
                 </div>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                   Analyze with Gemini
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>
@@ -309,13 +309,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* 8 Interconnected Modules Directory */}
-      <section className="bg-white border-y border-slate-200 py-16">
+      <section className="bg-white dark:bg-[#0B192C]/45 border-y border-slate-200 dark:border-[#1E3252] py-16 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-12">
-            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+            <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
               Integrated Ecosystem
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] [text-wrap:balance]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white [text-wrap:balance]">
               Eight interconnected scientific, analytical, and community modules
             </h2>
           </div>
@@ -330,22 +330,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={() => onNavigate(mod.id)}
                   className={`text-left p-6 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
                     mod.featured
-                      ? 'md:col-span-2 bg-[#0B192C] text-white border-[#1E3252] hover:border-emerald-500'
-                      : 'bg-[#F8FAFC] text-[#0B192C] border-slate-200 hover:border-emerald-600 hover:bg-white'
+                      ? 'md:col-span-2 bg-emerald-50/70 text-[#0B192C] border-emerald-300 hover:border-emerald-500 dark:bg-[#0B192C] dark:text-white dark:border-emerald-500/45 dark:hover:border-emerald-400'
+                      : 'bg-[#F8FAFC] dark:bg-[#0B192C] text-[#0B192C] dark:text-white border-slate-200 dark:border-[#1E3252] hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-white dark:hover:bg-[#0F2138]'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-4">
                       <span
                         className={`font-mono text-xs font-medium ${
-                          mod.featured ? 'text-emerald-300' : 'text-emerald-700'
+                          mod.featured
+                            ? 'text-emerald-800 dark:text-emerald-300'
+                            : 'text-emerald-700 dark:text-emerald-300'
                         }`}
                       >
                         Module {mod.num}
                       </span>
                       <Icon
                         className={`w-5 h-5 ${
-                          mod.featured ? 'text-emerald-400' : 'text-slate-500'
+                          mod.featured
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-500 dark:text-slate-400'
                         }`}
                       />
                     </div>
@@ -354,7 +358,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </h3>
                     <p
                       className={`mt-2.5 text-sm leading-relaxed ${
-                        mod.featured ? 'text-slate-300' : 'text-slate-600'
+                        mod.featured
+                          ? 'text-slate-700 dark:text-slate-300'
+                          : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {mod.description}
@@ -363,7 +369,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                   <div
                     className={`mt-6 inline-flex items-center gap-1.5 text-xs font-semibold ${
-                      mod.featured ? 'text-emerald-300' : 'text-emerald-700'
+                      mod.featured
+                        ? 'text-emerald-800 dark:text-emerald-300'
+                        : 'text-emerald-700 dark:text-emerald-300'
                     }`}
                   >
                     Open module
@@ -378,16 +386,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* Scientific Integrity Pledge */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8">
-            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-800 mb-3">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-3">
               <ShieldCheck className="w-4 h-4" />
               Scientific Rigor &amp; Data Transparency
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#0B192C]">
+            <h2 className="font-display text-2xl font-bold text-[#0B192C] dark:text-white">
               Built for empirical honesty—never guesswork
             </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-700 leading-relaxed">
+            <p className="mt-3 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
               Visual inspection alone cannot confirm hidden chemical additives,
               laminated barriers, or local MRF acceptance rules. WasteWise
               explicitly surfaces confidence levels and diagnostic limitations
@@ -400,7 +408,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('research')}
-              className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-5 py-3 bg-[#0B192C] hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Open Research Lab
             </button>

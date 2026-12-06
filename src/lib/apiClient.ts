@@ -31,13 +31,50 @@ const MIN_SCAN_REQUEST_SPACING_MS = 2000;
 const DEFAULT_SCAN_TIMEOUT_MS = 55_000;
 const DEFAULT_API_TIMEOUT_MS = 30_000;
 
-let globalQuotaCooldownUntilMs = 0;
+const endpointCooldownUntilMs = new Map<string, number>();
+let upstreamQuotaCooldownUntilMs = 0;
 let lastScanRequestSentAtMs = 0;
 const inFlightRequests = new Map<string, Promise<unknown>>();
 
+let testAuthProvider:
+  | (() => Promise<{ uid: string; token: string } | null>)
+  | null = null;
+
+export function setApiClientAuthProviderForTesting(
+  provider: (() => Promise<{ uid: string; token: string } | null>) | null
+): void {
+  testAuthProvider = provider;
+}
+
+export function resetClientApiStateForTesting(): void {
+  endpointCooldownUntilMs.clear();
+  upstreamQuotaCooldownUntilMs = 0;
+  lastScanRequestSentAtMs = 0;
+  inFlightRequests.clear();
+  testAuthProvider = null;
+}
+
+function normalizeEndpointKey(pathOrEndpoint: string): string {
+  const trimmed = pathOrEndpoint.trim();
+  if (!trimmed) return '/';
+  try {
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return new URL(trimmed).pathname;
+    }
+  } catch {
+    // Fall through to relative path normalization
+  }
+  const noQuery = trimmed.split('?')[0].split('#')[0];
+  if (!noQuery.startsWith('/')) {
+    return noQuery.startsWith('api/') ? `/${noQuery}` : `/api/${noQuery}`;
+  }
+  return noQuery;
+}
+
 function resolveApiUrl(path: string): string {
   const configuredBase = (
-    (import.meta.env.VITE_API_BASE_URL as string | undefined) || ''
+    (import.meta as { env?: Record<string, string | undefined> }).env
+      ?.VITE_API_BASE_URL || ''
   )
     .trim()
     .replace(/\/+$/, '');
@@ -62,9 +99,40 @@ function parseRetryAfterHeader(headerVal: string | null): number | undefined {
   return undefined;
 }
 
-export function getRemainingClientQuotaCooldownSeconds(): number {
-  const remainingMs = globalQuotaCooldownUntilMs - Date.now();
-  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+function getEndpointCooldownStatus(endpointPath?: string): {
+  seconds: number;
+  source: 'quota' | 'rate-limit' | null;
+} {
+  const nowMs = Date.now();
+  const upstreamRemaining =
+    upstreamQuotaCooldownUntilMs > nowMs
+      ? Math.ceil((upstreamQuotaCooldownUntilMs - nowMs) / 1000)
+      : 0;
+
+  if (!endpointPath) {
+    return upstreamRemaining > 0
+      ? { seconds: upstreamRemaining, source: 'quota' }
+      : { seconds: 0, source: null };
+  }
+
+  const key = normalizeEndpointKey(endpointPath);
+  const endpointUntil = endpointCooldownUntilMs.get(key) ?? 0;
+  const endpointRemaining =
+    endpointUntil > nowMs ? Math.ceil((endpointUntil - nowMs) / 1000) : 0;
+
+  if (upstreamRemaining >= endpointRemaining && upstreamRemaining > 0) {
+    return { seconds: upstreamRemaining, source: 'quota' };
+  }
+  if (endpointRemaining > 0) {
+    return { seconds: endpointRemaining, source: 'rate-limit' };
+  }
+  return { seconds: 0, source: null };
+}
+
+export function getRemainingClientQuotaCooldownSeconds(
+  endpointPath?: string
+): number {
+  return getEndpointCooldownStatus(endpointPath).seconds;
 }
 
 function createLinkedTimeoutController(
@@ -78,7 +146,7 @@ function createLinkedTimeoutController(
   const controller = new AbortController();
   let timedOut = false;
 
-  const timerId = window.setTimeout(() => {
+  const timerId = globalThis.setTimeout(() => {
     timedOut = true;
     controller.abort();
   }, timeoutMs);
@@ -99,7 +167,7 @@ function createLinkedTimeoutController(
     signal: controller.signal,
     didTimeout: () => timedOut,
     cleanup: () => {
-      window.clearTimeout(timerId);
+      globalThis.clearTimeout(timerId);
       if (externalSignal) {
         externalSignal.removeEventListener('abort', onExternalAbort);
       }
@@ -114,39 +182,67 @@ export async function postApiJson<T>(
   options?: PostApiOptions
 ): Promise<T> {
   const requireAuth = options?.requireAuth ?? true;
-  const currentUser = auth.currentUser;
   let idToken: string | null = null;
+  let uidScope = 'anon';
 
-  if (currentUser) {
-    try {
-      idToken = await currentUser.getIdToken();
-    } catch {
+  if (testAuthProvider) {
+    const authInfo = await testAuthProvider();
+    if (authInfo) {
+      idToken = authInfo.token;
+      uidScope = authInfo.uid;
+    } else if (requireAuth) {
       throw new ApiRequestError(
-        'Your sign-in session could not be verified. Please sign in again.',
+        `Please sign in with Google to run ${actionLabel}.`,
         { status: 401, source: 'auth' }
       );
     }
-  } else if (requireAuth) {
-    throw new ApiRequestError(
-      `Please sign in with Google to run ${actionLabel}.`,
-      { status: 401, source: 'auth' }
-    );
+  } else {
+    const currentUser = auth.currentUser;
+    if (currentUser) {
+      uidScope = currentUser.uid;
+      try {
+        idToken = await currentUser.getIdToken();
+      } catch {
+        throw new ApiRequestError(
+          'Your sign-in session could not be verified. Please sign in again.',
+          { status: 401, source: 'auth' }
+        );
+      }
+    } else if (requireAuth) {
+      throw new ApiRequestError(
+        `Please sign in with Google to run ${actionLabel}.`,
+        { status: 401, source: 'auth' }
+      );
+    }
   }
 
-  const remainingQuotaSec = getRemainingClientQuotaCooldownSeconds();
-  if (remainingQuotaSec > 0) {
+  const endpointKey = normalizeEndpointKey(path);
+  const cooldownStatus = getEndpointCooldownStatus(endpointKey);
+  if (cooldownStatus.seconds > 0) {
+    const activeSource = cooldownStatus.source ?? 'rate-limit';
     throw new ApiRequestError(
-      `AI analysis is temporarily unavailable due to usage limits. Please wait ${remainingQuotaSec} seconds before trying again.`,
+      activeSource === 'quota'
+        ? `AI analysis is temporarily unavailable due to Gemini API usage limits. Please wait ${cooldownStatus.seconds} seconds before trying again.`
+        : `Request limit reached for ${actionLabel}. Please wait ${cooldownStatus.seconds} seconds before trying again.`,
       {
         status: 429,
-        source: 'quota',
-        retryAfterSeconds: remainingQuotaSec,
+        source: activeSource,
+        retryAfterSeconds: cooldownStatus.seconds,
       }
     );
   }
 
+  const url = resolveApiUrl(path);
+  const serializedBody = JSON.stringify(payload);
+  const dedupeKey = `${uidScope}::${url}::${serializedBody}`;
+
+  const existingInFlight = inFlightRequests.get(dedupeKey);
+  if (existingInFlight) {
+    return (await existingInFlight) as T;
+  }
+
   const nowMs = Date.now();
-  if (path === '/api/analyze-waste') {
+  if (endpointKey === '/api/analyze-waste') {
     const elapsedMs = nowMs - lastScanRequestSentAtMs;
     if (elapsedMs >= 0 && elapsedMs < MIN_SCAN_REQUEST_SPACING_MS) {
       const waitSec = Math.max(
@@ -162,25 +258,12 @@ export async function postApiJson<T>(
         }
       );
     }
-  }
-
-  const url = resolveApiUrl(path);
-  const serializedBody = JSON.stringify(payload);
-  const uidScope = currentUser?.uid ?? 'anon';
-  const dedupeKey = `${uidScope}::${url}::${serializedBody}`;
-
-  const existingInFlight = inFlightRequests.get(dedupeKey);
-  if (existingInFlight) {
-    return (await existingInFlight) as T;
-  }
-
-  if (path === '/api/analyze-waste') {
     lastScanRequestSentAtMs = nowMs;
   }
 
   const timeoutMs =
     options?.timeoutMs ??
-    (path === '/api/analyze-waste'
+    (endpointKey === '/api/analyze-waste'
       ? DEFAULT_SCAN_TIMEOUT_MS
       : DEFAULT_API_TIMEOUT_MS);
 
@@ -207,6 +290,9 @@ export async function postApiJson<T>(
         signal,
       });
     } catch (networkErr) {
+      if (endpointKey === '/api/analyze-waste' && lastScanRequestSentAtMs === nowMs) {
+        lastScanRequestSentAtMs = 0;
+      }
       if (didTimeout()) {
         throw new ApiRequestError(
           `Request timed out during ${actionLabel}. Please try again.`,
@@ -214,8 +300,8 @@ export async function postApiJson<T>(
         );
       }
       if (
-        networkErr instanceof DOMException &&
-        networkErr.name === 'AbortError'
+        (networkErr instanceof DOMException && networkErr.name === 'AbortError') ||
+        (networkErr instanceof Error && networkErr.name === 'AbortError')
       ) {
         throw new ApiRequestError(`Request cancelled during ${actionLabel}.`, {
           status: 499,
@@ -311,6 +397,14 @@ export async function postApiJson<T>(
     }
 
     if (!response.ok) {
+      if (
+        endpointKey === '/api/analyze-waste' &&
+        response.status !== 429 &&
+        lastScanRequestSentAtMs === nowMs
+      ) {
+        lastScanRequestSentAtMs = 0;
+      }
+
       const errObj =
         parsed && typeof parsed === 'object'
           ? (parsed as {
@@ -340,13 +434,23 @@ export async function postApiJson<T>(
           : `Backend error (HTTP ${response.status}) during ${actionLabel}.`;
 
       const errorSource =
-        typeof errObj?.source === 'string' ? errObj.source : 'backend';
+        typeof errObj?.source === 'string'
+          ? errObj.source
+          : response.status === 429
+          ? 'rate-limit'
+          : 'backend';
 
       if (response.status === 429) {
         const cooldownSeconds = retryAfterSeconds ?? 30;
         const cooldownUntil = Date.now() + cooldownSeconds * 1000;
-        if (cooldownUntil > globalQuotaCooldownUntilMs) {
-          globalQuotaCooldownUntilMs = cooldownUntil;
+        const prevEndpointUntil = endpointCooldownUntilMs.get(endpointKey) ?? 0;
+        if (cooldownUntil > prevEndpointUntil) {
+          endpointCooldownUntilMs.set(endpointKey, cooldownUntil);
+        }
+        // Only upstream Gemini quota exhaustion ('quota') triggers cross-endpoint protection;
+        // endpoint-specific rate limits ('rate-limit') stay strictly isolated to endpointKey.
+        if (errorSource === 'quota' && cooldownUntil > upstreamQuotaCooldownUntilMs) {
+          upstreamQuotaCooldownUntilMs = cooldownUntil;
         }
       }
 

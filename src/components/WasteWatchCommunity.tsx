@@ -471,13 +471,13 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="max-w-3xl mb-8">
-        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
           Module 05 · Geotagged Citizen Environmental Reporting
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
           WasteWatch Community
         </h1>
-        <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+        <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Document local waste accumulation, illegal dumping, and e-waste
           hazards on an interactive OpenStreetMap. Click anywhere on the map or
           use your current GPS location to set coordinates for a new report.
@@ -485,14 +485,14 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-8 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+      <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-4 mb-8 grid grid-cols-1 md:grid-cols-12 gap-3 items-center transition-colors">
         <div className="md:col-span-5">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter by neighborhood, title, or observation..."
-            className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+            className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
           />
         </div>
         <div className="md:col-span-4">
@@ -502,7 +502,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
             onChange={(e) =>
               setCategoryFilter(e.target.value as 'All' | ReportCategory)
             }
-            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
+            className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
           >
             <option value="All">All Categories</option>
             {REPORT_CATEGORIES.map((c) => (
@@ -519,7 +519,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
             onChange={(e) =>
               setStatusFilter(e.target.value as 'All' | ReportStatus)
             }
-            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg"
+            className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
           >
             <option value="All">All Statuses</option>
             {REPORT_STATUSES.map((s) => (
@@ -532,7 +532,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
       </div>
 
       {actionError && (
-        <div className="mb-6 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+        <div className="mb-6 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200">
           {actionError}
         </div>
       )}
@@ -540,13 +540,13 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left: Interactive Map + Reports Feed */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl overflow-hidden transition-colors">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-[#1E3252] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="text-xs font-mono text-slate-700 block">
+                <span className="text-xs font-mono text-slate-700 dark:text-slate-300 block">
                   Interactive WasteWatch Map · Click map to place pin
                 </span>
-                <span className="font-mono text-[11px] text-emerald-700 tabular-nums font-semibold">
+                <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 tabular-nums font-semibold">
                   {filteredReports.filter((r) => isValidCoordinates(r.lat, r.lng)).length}{' '}
                   active report markers
                 </span>
@@ -556,7 +556,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 type="button"
                 disabled={locating}
                 onClick={handleUseCurrentLocation}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B192C] hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B192C] dark:bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:opacity-60 text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
                 {locating ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -580,8 +580,8 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
               <div
                 className={`px-4 py-2.5 text-xs border-t flex items-center gap-2 ${
                   locationMessage.type === 'error'
-                    ? 'bg-amber-50 border-amber-200 text-amber-900'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
+                    : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
                 }`}
               >
                 {locationMessage.type === 'error' ? (
@@ -596,17 +596,17 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
 
           {/* Community Reports Feed */}
           <div className="space-y-4">
-            <h2 className="font-display text-lg font-semibold text-[#0B192C]">
+            <h2 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white">
               Community Observations ({filteredReports.length})
             </h2>
 
             {filteredReports.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
-                <MapPin className="w-7 h-7 text-slate-400 mx-auto mb-2" />
-                <p className="text-sm font-medium text-[#0B192C]">
+              <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-8 text-center">
+                <MapPin className="w-7 h-7 text-slate-400 dark:text-slate-500 mx-auto mb-2" />
+                <p className="text-sm font-medium text-[#0B192C] dark:text-slate-100">
                   No community reports match the current filters
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Submit a verified observation using the form on the right to
                   populate the WasteWatch map.
                 </p>
@@ -620,16 +620,16 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 return (
                   <div
                     key={rep.id}
-                    className={`bg-white border rounded-xl p-5 transition-colors ${
+                    className={`bg-white dark:bg-[#0B192C] border rounded-xl p-5 transition-colors ${
                       selectedReportId === rep.id
-                        ? 'border-emerald-600'
-                        : 'border-slate-200'
+                        ? 'border-emerald-600 dark:border-emerald-400'
+                        : 'border-slate-200 dark:border-[#1E3252]'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="space-y-1.5 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
-                          <span className="text-emerald-700 font-semibold">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
+                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                             {rep.category}
                           </span>
                           <span aria-hidden="true">·</span>
@@ -641,16 +641,16 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSelectReportFromFeed(rep)}
-                          className="text-left font-display text-lg font-semibold text-[#0B192C] hover:text-emerald-700 transition-colors cursor-pointer"
+                          className="text-left font-display text-lg font-semibold text-[#0B192C] dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer"
                         >
                           {rep.title}
                         </button>
 
-                        <p className="text-sm text-slate-700 leading-relaxed">
+                        <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                           {rep.description}
                         </p>
 
-                        <div className="text-xs text-slate-500 pt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 pt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span>Location: {rep.locationLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
@@ -669,7 +669,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                       </div>
 
                       {rep.photoDataUrl && (
-                        <div className="w-full sm:w-28 h-24 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                        <div className="w-full sm:w-28 h-24 rounded-lg overflow-hidden bg-slate-100 dark:bg-[#0F2138] border border-slate-200 dark:border-[#1E3252] shrink-0">
                           <img
                             src={rep.photoDataUrl}
                             alt={rep.title}
@@ -680,15 +680,15 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                       )}
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#1E3252] flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
                         disabled={hasVoted || upvotingId === rep.id}
                         onClick={() => void handleUpvote(rep)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-65 ${
                           hasVoted
-                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                            : 'bg-slate-100 hover:bg-emerald-50 text-[#0B192C] hover:text-emerald-800'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40'
+                            : 'bg-slate-100 dark:bg-[#0F2138] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-[#0B192C] dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-300'
                         }`}
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
@@ -711,7 +711,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                                   e.target.value as ReportStatus
                                 )
                               }
-                              className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md"
+                              className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 rounded-md"
                             >
                               {REPORT_STATUSES.map((s) => (
                                 <option key={s} value={s}>
@@ -724,7 +724,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                             type="button"
                             onClick={() => void handleDeleteReport(rep.id)}
                             aria-label={`Delete ${rep.title}`}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -739,22 +739,22 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
         </div>
 
         {/* Right: Report Submission Form */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6">
-          <h2 className="font-display text-xl font-semibold text-[#0B192C] mb-1">
+        <div className="lg:col-span-5 bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 transition-colors">
+          <h2 className="font-display text-xl font-semibold text-[#0B192C] dark:text-white mb-1">
             Submit Field Observation
           </h2>
-          <p className="text-xs text-slate-500 mb-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
             Click directly on the map, tap &ldquo;Use My Current Location&rdquo;,
             or enter coordinates manually, then document the waste site.
           </p>
 
           {!user && (
-            <div className="mb-5 p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-3">
+            <div className="mb-5 p-4 rounded-lg bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#1E3252] text-xs text-slate-700 dark:text-slate-300 space-y-3">
               <p>Sign in with Google to publish geotagged field observations.</p>
               <button
                 type="button"
                 onClick={onSignIn}
-                className="w-full py-2 bg-[#0B192C] hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors cursor-pointer"
+                className="w-full py-2 bg-[#0B192C] dark:bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 Sign In to Report
               </button>
@@ -762,14 +762,14 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
           )}
 
           {formError && (
-            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
           )}
 
           {formSuccess && (
-            <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{formSuccess}</span>
             </div>
@@ -777,7 +777,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
 
           <form onSubmit={(e) => void handleCreateReport(e)} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Incident Title
               </label>
               <input
@@ -787,19 +787,19 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Plastic film accumulation at storm drain"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Category
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ReportCategory)}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
                 >
                   {REPORT_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -809,13 +809,13 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Severity
                 </label>
                 <select
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value as ReportSeverity)}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
                 >
                   {SEVERITIES.map((s) => (
                     <option key={s} value={s}>
@@ -828,14 +828,14 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   Location Description &amp; Coordinates
                 </label>
                 <button
                   type="button"
                   disabled={locating}
                   onClick={handleUseCurrentLocation}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-50 cursor-pointer"
                 >
                   <LocateFixed className="w-3.5 h-3.5" />
                   {locating ? 'Locating...' : 'Use My Current Location'}
@@ -848,7 +848,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 value={locationLabel}
                 onChange={(e) => setLocationLabel(e.target.value)}
                 placeholder="Street intersection, park, or creek name"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg mb-2 focus:outline-none focus:border-emerald-600"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg mb-2 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -860,7 +860,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                   onChange={(e) => setLatInput(e.target.value)}
                   placeholder="Latitude (e.g. 51.5074)"
                   aria-label="Latitude"
-                  className="px-3 py-1.5 text-xs font-mono tabular-nums bg-slate-50 border border-slate-300 rounded-lg"
+                  className="px-3 py-1.5 text-xs font-mono tabular-nums bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg"
                 />
                 <input
                   type="number"
@@ -871,18 +871,18 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                   onChange={(e) => setLngInput(e.target.value)}
                   placeholder="Longitude (e.g. -0.1278)"
                   aria-label="Longitude"
-                  className="px-3 py-1.5 text-xs font-mono tabular-nums bg-slate-50 border border-slate-300 rounded-lg"
+                  className="px-3 py-1.5 text-xs font-mono tabular-nums bg-slate-50 dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg"
                 />
               </div>
               {!selectedLocation && (
-                <p className="mt-1.5 text-[11px] text-slate-500">
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                   No coordinates selected yet. Click the map or tap &ldquo;Use My Current Location&rdquo;.
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Field Description
               </label>
               <textarea
@@ -892,15 +892,15 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe material composition, approximate volume, and proximity to waterways..."
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0F2138] border border-slate-300 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Optional Field Photo
               </label>
-              <label className="flex items-center justify-center gap-2 px-3 py-2.5 border border-dashed border-slate-300 hover:border-emerald-600 rounded-lg text-xs font-medium text-slate-600 cursor-pointer bg-slate-50">
+              <label className="flex items-center justify-center gap-2 px-3 py-2.5 border border-dashed border-slate-300 dark:border-[#243B5E] hover:border-emerald-600 dark:hover:border-emerald-400 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-[#0F2138] transition-colors">
                 <Upload className="w-4 h-4" />
                 {photoDataUrl ? 'Photo Attached (Replace)' : 'Attach Photo'}
                 <input
@@ -919,7 +919,7 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 px-4 bg-[#0B192C] hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 bg-[#0B192C] dark:bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               {submitting ? 'Publishing Report...' : 'Publish Observation'}
             </button>

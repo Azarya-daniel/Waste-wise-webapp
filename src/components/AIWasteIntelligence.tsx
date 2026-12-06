@@ -88,7 +88,10 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   const [authPromptRequired, setAuthPromptRequired] = useState(false);
   const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(() =>
-    getRemainingClientQuotaCooldownSeconds()
+    getRemainingClientQuotaCooldownSeconds('/api/analyze-waste')
+  );
+  const [chatCooldownSeconds, setChatCooldownSeconds] = useState<number>(() =>
+    getRemainingClientQuotaCooldownSeconds('/api/waste-chat')
   );
   const [analysis, setAnalysis] = useState<WasteAnalysisResult | null>(null);
   const [savedScanId, setSavedScanId] = useState<string | null>(null);
@@ -144,6 +147,16 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [cooldownSeconds]);
+
+  useEffect(() => {
+    if (chatCooldownSeconds <= 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setChatCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [chatCooldownSeconds]);
 
   useEffect(() => {
     if (!user) {
@@ -229,7 +242,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         return;
       }
 
-      const activeCooldown = getRemainingClientQuotaCooldownSeconds();
+      const activeCooldown = getRemainingClientQuotaCooldownSeconds('/api/analyze-waste');
       if (activeCooldown > 0) {
         setCooldownSeconds(activeCooldown);
         setRateLimitMessage(
@@ -301,8 +314,11 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         ) {
           const waitSec =
             err.retryAfterSeconds ??
-            (getRemainingClientQuotaCooldownSeconds() || 30);
+            (getRemainingClientQuotaCooldownSeconds('/api/analyze-waste') || 30);
           setCooldownSeconds(waitSec);
+          if (err.source === 'quota') {
+            setChatCooldownSeconds(waitSec);
+          }
           setRateLimitMessage(
             err.message ||
               `AI analysis is temporarily unavailable due to usage limits. Please wait ${waitSec} seconds before trying again.`
@@ -324,7 +340,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
   const handleLoadSpecimenUrl = useCallback(
     async (url: string, label: string) => {
       if (analyzingLockRef.current) return;
-      const activeCooldown = getRemainingClientQuotaCooldownSeconds();
+      const activeCooldown = getRemainingClientQuotaCooldownSeconds('/api/analyze-waste');
       if (activeCooldown > 0) {
         setCooldownSeconds(activeCooldown);
         setRateLimitMessage(
@@ -609,9 +625,9 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       return;
     }
 
-    const activeCooldown = getRemainingClientQuotaCooldownSeconds();
+    const activeCooldown = getRemainingClientQuotaCooldownSeconds('/api/waste-chat');
     if (activeCooldown > 0) {
-      setCooldownSeconds(activeCooldown);
+      setChatCooldownSeconds(activeCooldown);
       setChatError(
         `AI assistant is temporarily unavailable due to usage limits. Please wait ${activeCooldown}s before trying again.`
       );
@@ -667,8 +683,11 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       ) {
         const waitSec =
           err.retryAfterSeconds ??
-          (getRemainingClientQuotaCooldownSeconds() || 30);
-        setCooldownSeconds(waitSec);
+          (getRemainingClientQuotaCooldownSeconds('/api/waste-chat') || 30);
+        setChatCooldownSeconds(waitSec);
+        if (err.source === 'quota') {
+          setCooldownSeconds(waitSec);
+        }
         setChatError(
           err.message ||
             `AI assistant is temporarily unavailable due to usage limits. Please wait ${waitSec}s before trying again.`
@@ -695,13 +714,13 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       {/* Header */}
       <div className="max-w-3xl mb-8">
-        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+        <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
           Module 01 · Multimodal Vision &amp; Polymer Chemistry
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
           AI Waste Intelligence
         </h1>
-        <p className="mt-2.5 text-base text-slate-600 leading-relaxed">
+        <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Upload or capture an image of any waste material. Gemini inspects
           structural cues and surface characteristics to produce a scientific
           material report, disclose diagnostic uncertainty, and answer
@@ -712,8 +731,8 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Capture & Sample Controls + Saved History */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <h2 className="font-display text-lg font-semibold text-[#0B192C] mb-3">
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
+            <h2 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white mb-3">
               Specimen Input
             </h2>
 
@@ -725,11 +744,11 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 const file = e.dataTransfer.files?.[0];
                 if (file) void handleFileSelected(file);
               }}
-              className="border border-dashed border-slate-300 hover:border-emerald-600 rounded-lg bg-slate-50/80 p-5 text-center transition-colors"
+              className="border border-dashed border-slate-300 dark:border-[#243B5E] hover:border-emerald-600 dark:hover:border-emerald-400 rounded-lg bg-slate-50/80 dark:bg-[#0F2138] p-5 text-center transition-colors"
             >
               {previewUrl ? (
                 <div className="space-y-3">
-                  <div className="aspect-[4/3] rounded-md overflow-hidden bg-slate-200">
+                  <div className="aspect-[4/3] rounded-md overflow-hidden bg-slate-200 dark:bg-[#132642]">
                     <img
                       src={previewUrl}
                       alt="Selected waste specimen"
@@ -741,7 +760,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-3 py-1.5 text-xs font-semibold text-[#0B192C] bg-white border border-slate-200 rounded-md hover:bg-slate-100 cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-semibold text-[#0B192C] dark:text-slate-100 bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#243B5E] rounded-md hover:bg-slate-100 dark:hover:bg-[#163052] cursor-pointer"
                     >
                       Replace Image
                     </button>
@@ -752,7 +771,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                         onClick={() =>
                           void runAnalysis(imageBase64, mimeType, userContext)
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 rounded-md cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-md cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         {cooldownSeconds > 0
@@ -766,18 +785,18 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 </div>
               ) : (
                 <div className="py-4">
-                  <Upload className="w-8 h-8 text-slate-400 mx-auto mb-3" />
-                  <p className="text-sm font-medium text-[#0B192C]">
+                  <Upload className="w-8 h-8 text-slate-400 dark:text-slate-400 mx-auto mb-3" />
+                  <p className="text-sm font-medium text-[#0B192C] dark:text-white">
                     Drop specimen photo here
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     JPG, JPEG, JFIF, PNG, WEBP, or GIF
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       Upload Photo
@@ -785,7 +804,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <button
                       type="button"
                       onClick={() => void openCamera()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B192C] bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B192C] dark:text-slate-100 bg-white dark:bg-[#0B192C] border border-slate-300 dark:border-[#243B5E] hover:bg-slate-100 dark:hover:bg-[#163052] rounded-lg transition-colors cursor-pointer"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       Use Camera
@@ -808,7 +827,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
             </div>
 
             {imageNotice && (
-              <p className="mt-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E] rounded-lg px-3 py-2">
                 {imageNotice}
               </p>
             )}
@@ -817,7 +836,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
             <div className="mt-4">
               <label
                 htmlFor="specimen-context"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
                 Optional Observation Notes (markings, texture, origin)
               </label>
@@ -827,13 +846,13 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 value={userContext}
                 onChange={(e) => setUserContext(e.target.value)}
                 placeholder="e.g., Embossed #5 PP on base, flexible lid"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0F2138] text-[#0B192C] dark:text-slate-100 dark:placeholder:text-slate-400 border border-slate-300 dark:border-[#243B5E] rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
               />
             </div>
 
             {/* Quick Lab Specimens */}
-            <div className="mt-5 pt-4 border-t border-slate-100">
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-2.5">
+            <div className="mt-5 pt-4 border-t border-slate-100 dark:border-[#1E3252]">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
                 Quick Lab Specimens
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -845,7 +864,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     onClick={() =>
                       void handleLoadSpecimenUrl(spec.url, spec.label)
                     }
-                    className="text-left px-3 py-2 text-xs font-medium text-[#0B192C] bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-lg transition-colors truncate cursor-pointer disabled:opacity-50"
+                    className="text-left px-3 py-2 text-xs font-medium text-[#0B192C] dark:text-slate-100 bg-slate-50 dark:bg-[#0F2138] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-[#243B5E] hover:border-emerald-400 rounded-lg transition-colors truncate cursor-pointer disabled:opacity-50"
                   >
                     {spec.label}
                   </button>
@@ -855,18 +874,18 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
           </div>
 
           {/* Saved Scan History */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-5">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="font-display text-base font-semibold text-[#0B192C]">
+              <h2 className="font-display text-base font-semibold text-[#0B192C] dark:text-white">
                 Saved Scan Archive
               </h2>
-              <span className="font-mono text-xs text-slate-500 tabular-nums">
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                 {user ? `${scanHistory.length} saved` : 'Sign in'}
               </span>
             </div>
 
             {!user ? (
-              <div className="text-xs text-slate-600 space-y-3">
+              <div className="text-xs text-slate-600 dark:text-slate-300 space-y-3">
                 <p>
                   Sign in with Google to persist AI material analyses across
                   sessions.
@@ -874,13 +893,13 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="w-full py-2 px-3 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 bg-[#0B192C] hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                 >
                   Sign In to Save Scans
                 </button>
               </div>
             ) : scanHistory.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 No scans archived yet. Analyze a specimen and click Save to
                 Archive.
               </p>
@@ -889,17 +908,17 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 {scanHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 hover:border-emerald-500 bg-slate-50/70 transition-colors"
+                    className="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-[#243B5E] hover:border-emerald-500 dark:hover:border-emerald-400 bg-slate-50/70 dark:bg-[#0F2138] transition-colors"
                   >
                     <button
                       type="button"
                       onClick={() => handleLoadHistoryRecord(item)}
                       className="text-left flex-1 min-w-0 cursor-pointer"
                     >
-                      <div className="text-xs font-semibold text-[#0B192C] truncate">
+                      <div className="text-xs font-semibold text-[#0B192C] dark:text-white truncate">
                         {item.objectName}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {normalizeWasteCategory(item.wasteCategory)}
                         {item.resinCode && item.resinCode !== 'N/A'
                           ? ` · ${item.resinCode}`
@@ -912,7 +931,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                       type="button"
                       aria-label={`Delete ${item.objectName}`}
                       onClick={() => void handleDeleteSavedScan(item.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                      className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -926,18 +945,18 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         {/* Right Column: Scientific Report + Follow-up Chat */}
         <div className="lg:col-span-8 space-y-6">
           {(rateLimitMessage || cooldownSeconds > 0) && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-amber-950">
-              <Clock className="w-5 h-5 shrink-0 text-amber-700 mt-0.5" />
+            <div className="bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/35 rounded-xl p-4 flex items-start gap-3 text-amber-950 dark:text-amber-100">
+              <Clock className="w-5 h-5 shrink-0 text-amber-700 dark:text-amber-300 mt-0.5" />
               <div className="text-sm">
                 <p className="font-semibold">
                   AI Analysis Temporarily Unavailable (Usage Limit)
                 </p>
-                <p className="mt-1 text-amber-900">
+                <p className="mt-1 text-amber-900 dark:text-amber-200">
                   {rateLimitMessage ||
                     'AI analysis is temporarily unavailable due to usage limits.'}
                 </p>
                 {cooldownSeconds > 0 && (
-                  <p className="mt-1.5 text-xs font-mono text-amber-800 tabular-nums">
+                  <p className="mt-1.5 text-xs font-mono text-amber-800 dark:text-amber-300 tabular-nums">
                     Retry available in {cooldownSeconds}s
                   </p>
                 )}
@@ -946,21 +965,21 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
           )}
 
           {error && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start justify-between gap-3 text-rose-900">
+            <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/35 rounded-xl p-4 flex items-start justify-between gap-3 text-rose-900 dark:text-rose-100">
               <div className="flex items-start gap-3 text-sm">
-                <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 mt-0.5" />
+                <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
                 <div>
                   <p className="font-semibold">
                     {authPromptRequired ? 'Sign-In Required' : 'Analysis Error'}
                   </p>
-                  <p className="mt-1 text-rose-800">{error}</p>
+                  <p className="mt-1 text-rose-800 dark:text-rose-200">{error}</p>
                 </div>
               </div>
               {authPromptRequired && !user && (
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="px-3.5 py-2 bg-[#0B192C] hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3.5 py-2 bg-[#0B192C] hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Sign In with Google
                 </button>
@@ -969,18 +988,18 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
           )}
 
           {saveError && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-800">
+            <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/35 rounded-xl p-3.5 text-xs text-rose-800 dark:text-rose-200">
               {saveError}
             </div>
           )}
 
           {analyzing && (
-            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-              <Loader2 className="w-8 h-8 text-emerald-700 animate-spin mx-auto mb-3" />
-              <h3 className="font-display text-lg font-semibold text-[#0B192C]">
+            <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-12 text-center">
+              <Loader2 className="w-8 h-8 text-emerald-700 dark:text-emerald-400 animate-spin mx-auto mb-3" />
+              <h3 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white">
                 Examining Specimen Morphology &amp; Material Signatures
               </h3>
-              <p className="text-sm text-slate-500 mt-1">
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                 Gemini AI is evaluating structural polymer, metal, fiber, or
                 electronic indicators...
               </p>
@@ -988,14 +1007,14 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
           )}
 
           {!analyzing && !analysis && !error && !rateLimitMessage && (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
-              <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-2">
+            <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-10 text-center">
+              <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
                 Ready for Specimen Input
               </p>
-              <h3 className="font-display text-xl font-semibold text-[#0B192C]">
+              <h3 className="font-display text-xl font-semibold text-[#0B192C] dark:text-white">
                 Upload a photograph or select a lab specimen to begin
               </h3>
-              <p className="mt-2 text-sm text-slate-600 max-w-lg mx-auto">
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto">
                 The scientific report will break down material identity, resin
                 code, chemical composition, environmental persistence,
                 recycling pathways, and visual uncertainty bounds.
@@ -1006,10 +1025,10 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
           {!analyzing && analysis && (
             <>
               {/* Scientific Report */}
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="bg-[#0B192C] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl overflow-hidden">
+                <div className="bg-slate-50 dark:bg-[#0F2138] text-[#0B192C] dark:text-white border-b border-slate-200 dark:border-[#1E3252] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-300">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-700 dark:text-emerald-300">
                       <span>{analysis.wasteCategory}</span>
                       <span aria-hidden="true">·</span>
                       <span>
@@ -1025,9 +1044,9 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <h2 className="font-display text-2xl font-bold mt-1.5">
                       {analysis.objectName}
                     </h2>
-                    <p className="text-sm text-slate-300 mt-1">
+                    <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
                       Primary Material:{' '}
-                      <strong className="text-white">{analysis.material}</strong>
+                      <strong className="text-[#0B192C] dark:text-white">{analysis.material}</strong>
                     </p>
                   </div>
 
@@ -1035,7 +1054,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     {(analysis.wasteNature === 'organic' ||
                       analysis.wasteCategory ===
                         'Organic / Biodegradable Waste') && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border bg-emerald-500/20 border-emerald-400/60 text-emerald-200">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border bg-emerald-50 dark:bg-emerald-500/20 border-emerald-300 dark:border-emerald-400/60 text-emerald-800 dark:text-emerald-200">
                         <Leaf className="w-3.5 h-3.5" />
                         Organic / Biodegradable
                       </span>
@@ -1044,10 +1063,10 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <span
                       className={`inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border ${
                         analysis.confidence === 'high'
-                          ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-500/50 dark:text-emerald-200'
                           : analysis.confidence === 'medium'
-                          ? 'bg-amber-950/60 border-amber-500/50 text-amber-200'
-                          : 'bg-rose-950/60 border-rose-500/50 text-rose-200'
+                          ? 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/60 dark:border-amber-500/50 dark:text-amber-200'
+                          : 'bg-rose-50 border-rose-300 text-rose-800 dark:bg-rose-950/60 dark:border-rose-500/50 dark:text-rose-200'
                       }`}
                     >
                       {analysis.confidence === 'high' ? (
@@ -1062,7 +1081,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                       type="button"
                       disabled={savingScan || Boolean(savedScanId)}
                       onClick={() => void handleSaveScan()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-900 disabled:text-emerald-200 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:bg-emerald-100 disabled:text-emerald-800 dark:disabled:bg-emerald-900 dark:disabled:text-emerald-200 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <BookmarkCheck className="w-3.5 h-3.5" />
                       {savedScanId
@@ -1081,15 +1100,15 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     <div
                       className={`p-4 rounded-lg border flex items-start gap-3 ${
                         analysis.wasteNature === 'mixed'
-                          ? 'bg-amber-50/70 border-amber-200 text-amber-950'
-                          : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                          ? 'bg-amber-50/70 dark:bg-amber-950/45 border-amber-200 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
+                          : 'bg-emerald-50/80 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
                       }`}
                     >
                       <Sprout
                         className={`w-5 h-5 shrink-0 mt-0.5 ${
                           analysis.wasteNature === 'mixed'
-                            ? 'text-amber-700'
-                            : 'text-emerald-700'
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-emerald-700 dark:text-emerald-300'
                         }`}
                       />
                       <div className="text-xs sm:text-sm space-y-1">
@@ -1106,71 +1125,71 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                   )}
 
                   <div>
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                       Executive Summary
                     </h3>
-                    <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
+                    <p className="text-sm sm:text-base text-slate-800 dark:text-slate-200 leading-relaxed">
                       {analysis.summary}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100 dark:border-[#1E3252]">
                     <div>
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Classification Rationale ({analysis.wasteNature.toUpperCase()})
                       </h3>
-                      <p className="text-sm text-slate-700 leading-relaxed">
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                         {analysis.categoryRationale}
                       </p>
                     </div>
                     <div>
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Subcategory &amp; Biodegradable Fraction
                       </h3>
-                      <p className="text-sm text-slate-700 leading-relaxed">
-                        <strong className="text-[#0B192C]">
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <strong className="text-[#0B192C] dark:text-white">
                           {analysis.subCategory}
                         </strong>
-                        <span className="block mt-1 text-slate-600">
+                        <span className="block mt-1 text-slate-600 dark:text-slate-400">
                           {analysis.organicFraction}
                         </span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100 dark:border-[#1E3252]">
                     <div>
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Scientific Composition
                       </h3>
-                      <p className="text-sm text-slate-700 leading-relaxed">
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                         {analysis.composition}
                       </p>
                     </div>
                     <div>
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Biodegradability &amp; Persistence
                       </h3>
-                      <p className="text-sm text-slate-700 leading-relaxed">
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                         {analysis.biodegradability}
                       </p>
                     </div>
                   </div>
 
                   {analysis.physicalChemicalProperties.length > 0 && (
-                    <div className="pt-4 border-t border-slate-100">
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-3">
+                    <div className="pt-4 border-t border-slate-100 dark:border-[#1E3252]">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
                         Physical &amp; Chemical Profile
                       </h3>
-                      <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                      <div className="overflow-x-auto border border-slate-200 dark:border-[#1E3252] rounded-lg">
                         <table className="w-full text-left text-sm">
-                          <tbody className="divide-y divide-slate-200">
+                          <tbody className="divide-y divide-slate-200 dark:divide-[#1E3252]">
                             {analysis.physicalChemicalProperties.map((prop) => (
-                              <tr key={prop.property} className="bg-white">
-                                <th className="py-2.5 px-4 font-medium text-slate-600 w-1/3 bg-slate-50">
+                              <tr key={prop.property} className="bg-white dark:bg-[#0B192C]">
+                                <th className="py-2.5 px-4 font-medium text-slate-600 dark:text-slate-300 w-1/3 bg-slate-50 dark:bg-[#0F2138]">
                                   {prop.property}
                                 </th>
-                                <td className="py-2.5 px-4 font-mono text-xs sm:text-sm text-[#0B192C] tabular-nums">
+                                <td className="py-2.5 px-4 font-mono text-xs sm:text-sm text-[#0B192C] dark:text-slate-100 tabular-nums">
                                   {prop.value}
                                 </td>
                               </tr>
@@ -1181,44 +1200,44 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100 dark:border-[#1E3252]">
                     <div>
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1.5">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Environmental Consequences
                       </h3>
-                      <p className="text-sm text-slate-700 leading-relaxed">
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                         {analysis.environmentalConsequences}
                       </p>
                     </div>
                     <div>
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-1.5">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-1.5">
                         Recommended Management Approach
                       </h3>
-                      <p className="text-sm text-slate-800 leading-relaxed font-medium">
+                      <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-medium">
                         {analysis.recommendedAction}
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100">
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-700 mb-1.5">
+                  <div className="pt-4 border-t border-slate-100 dark:border-[#1E3252]">
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-1.5">
                       Composting &amp; Biological Treatment Suitability
                     </h3>
-                    <p className="text-sm text-slate-700 leading-relaxed">
+                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                       {analysis.compostingSuitability}
                     </p>
                   </div>
 
                   {analysis.recyclingOrReuseOptions.length > 0 && (
-                    <div className="pt-4 border-t border-slate-100">
-                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-2.5">
+                    <div className="pt-4 border-t border-slate-100 dark:border-[#1E3252]">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
                         Recovery, Recycling &amp; Reuse Pathways
                       </h3>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {analysis.recyclingOrReuseOptions.map((opt) => (
                           <li
                             key={opt}
-                            className="p-3 rounded-lg bg-emerald-50/60 border border-emerald-200 text-xs sm:text-sm text-[#0B192C]"
+                            className="p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-xs sm:text-sm text-[#0B192C] dark:text-emerald-100"
                           >
                             {opt}
                           </li>
@@ -1228,8 +1247,8 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                   )}
 
                   {/* Uncertainty & Limitations Box */}
-                  <div className="p-4 rounded-lg bg-amber-50/80 border border-amber-200 text-sm text-amber-950">
-                    <p className="font-mono text-xs uppercase tracking-wider text-amber-800 mb-1">
+                  <div className="p-4 rounded-lg bg-amber-50/80 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-500/35 text-sm text-amber-950 dark:text-amber-100">
+                    <p className="font-mono text-xs uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">
                       Identification Uncertainty &amp; Diagnostic Limitations
                     </p>
                     <p className="text-xs sm:text-sm leading-relaxed">
@@ -1240,13 +1259,13 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
               </div>
 
               {/* Follow-up Scientific AI Chat */}
-              <div className="bg-white border border-slate-200 rounded-xl p-6">
+              <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                   <div>
-                    <h3 className="font-display text-lg font-semibold text-[#0B192C]">
+                    <h3 className="font-display text-lg font-semibold text-[#0B192C] dark:text-white">
                       Ask Follow-Up Scientific Questions
                     </h3>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Discuss polymer chemistry, additive risks, or recovery
                       physics for {analysis.objectName}.
                     </p>
@@ -1272,9 +1291,9 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                       <button
                         key={q}
                         type="button"
-                        disabled={chatLoading || cooldownSeconds > 0}
+                        disabled={chatLoading || chatCooldownSeconds > 0}
                         onClick={() => void handleSendChat(q)}
-                        className="text-left text-xs px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-md text-[#0B192C] transition-colors cursor-pointer disabled:opacity-50"
+                        className="text-left text-xs px-3 py-1.5 bg-slate-50 dark:bg-[#0F2138] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-[#243B5E] hover:border-emerald-400 rounded-md text-[#0B192C] dark:text-slate-100 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {q}
                       </button>
@@ -1289,8 +1308,8 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                         key={idx}
                         className={`p-3.5 rounded-lg text-sm leading-relaxed whitespace-pre-wrap ${
                           msg.role === 'user'
-                            ? 'bg-[#0B192C] text-white ml-8'
-                            : 'bg-slate-50 border border-slate-200 text-slate-800 mr-8'
+                            ? 'bg-[#0B192C] dark:bg-emerald-700 text-white ml-8'
+                            : 'bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E] text-slate-800 dark:text-slate-100 mr-8'
                         }`}
                       >
                         <div className="text-[11px] font-mono uppercase tracking-wider opacity-70 mb-1">
@@ -1300,8 +1319,8 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                       </div>
                     ))}
                     {chatLoading && (
-                      <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-500 mr-8 flex items-center gap-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                      <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0F2138] border border-slate-200 dark:border-[#243B5E] text-xs text-slate-500 dark:text-slate-400 mr-8 flex items-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
                         Formulating scientific response...
                       </div>
                     )}
@@ -1309,7 +1328,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 )}
 
                 {chatError && (
-                  <p className="text-xs text-rose-700 mb-3">{chatError}</p>
+                  <p className="text-xs text-rose-700 dark:text-rose-400 mb-3">{chatError}</p>
                 )}
 
                 <form
@@ -1324,19 +1343,19 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Ask about molecular bonds, thermal melting, leachate, or sorting..."
-                    className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                    className="flex-1 px-3.5 py-2.5 text-sm bg-white dark:bg-[#0F2138] text-[#0B192C] dark:text-slate-100 dark:placeholder:text-slate-400 border border-slate-300 dark:border-[#243B5E] rounded-lg focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
                   />
                   <button
                     type="submit"
                     disabled={
                       chatLoading ||
-                      cooldownSeconds > 0 ||
+                      chatCooldownSeconds > 0 ||
                       chatInput.trim().length === 0
                     }
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Send className="w-4 h-4" />
-                    {cooldownSeconds > 0 ? `Wait ${cooldownSeconds}s` : 'Ask AI'}
+                    {chatCooldownSeconds > 0 ? `Wait ${chatCooldownSeconds}s` : 'Ask AI'}
                   </button>
                 </form>
               </div>
@@ -1347,24 +1366,24 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
 
       {/* Camera Modal */}
       {cameraOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0B192C]/80 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full overflow-hidden border border-slate-200">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
-              <h3 className="font-display text-base font-semibold text-[#0B192C]">
+        <div className="fixed inset-0 z-50 bg-[#0B192C]/80 dark:bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0B192C] rounded-xl max-w-lg w-full overflow-hidden border border-slate-200 dark:border-[#1E3252]">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-[#1E3252]">
+              <h3 className="font-display text-base font-semibold text-[#0B192C] dark:text-white">
                 Capture Waste Specimen
               </h3>
               <button
                 type="button"
                 onClick={stopCamera}
                 aria-label="Close camera"
-                className="p-1 text-slate-500 hover:text-[#0B192C] cursor-pointer"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0B192C] dark:hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="p-5">
               {cameraError ? (
-                <p className="text-sm text-rose-700 py-8 text-center">
+                <p className="text-sm text-rose-700 dark:text-rose-400 py-8 text-center">
                   {cameraError}
                 </p>
               ) : (
@@ -1382,7 +1401,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0F2138] dark:border dark:border-[#243B5E] rounded-lg hover:bg-slate-200 dark:hover:bg-[#163052] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1390,7 +1409,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                   <button
                     type="button"
                     onClick={() => void capturePhoto()}
-                    className="px-4 py-2 text-sm font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-600 cursor-pointer"
+                    className="px-4 py-2 text-sm font-semibold text-white bg-emerald-700 dark:bg-emerald-600 rounded-lg hover:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer"
                   >
                     Capture &amp; Analyze
                   </button>

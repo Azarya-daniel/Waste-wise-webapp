@@ -24,7 +24,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const result = await wasteChatRequest(
       guard.body,
       toGeminiRuntimeEnv(context.env),
-      guard.user.uid
+      guard.user.uid,
+      context.request.signal
     );
     if (!result.ok) {
       return jsonResponse(

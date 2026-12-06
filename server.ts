@@ -8,6 +8,7 @@ import {
   analyzeWasteImageRequest,
   isGeminiKeyConfigured,
   researchReviewRequest,
+  validateAiEndpointPayload,
   wasteChatRequest,
   wiseAiRequest,
 } from './src/lib/wasteGeminiService.ts';
@@ -68,7 +69,11 @@ function rejectWrongMethod(
 
 function handleJsonAiEndpoint(
   endpoint: RateLimitedEndpoint,
-  handler: (body: unknown, uid: string) => Promise<{
+  handler: (
+    body: unknown,
+    uid: string,
+    signal?: AbortSignal
+  ) => Promise<{
     ok: boolean;
     status: number;
     data?: Record<string, unknown>;
@@ -131,6 +136,15 @@ function handleJsonAiEndpoint(
       return;
     }
 
+    const payloadValidation = validateAiEndpointPayload(endpoint, req.body);
+    if (!payloadValidation.ok) {
+      res.status(payloadValidation.status).json({
+        error: payloadValidation.error,
+        source: payloadValidation.source,
+      });
+      return;
+    }
+
     const rateDecision = await enforceRateLimit(endpoint, authResult.user.uid);
     for (const [k, v] of Object.entries(rateDecision.headers)) {
       res.setHeader(k, v);
@@ -146,22 +160,41 @@ function handleJsonAiEndpoint(
       return;
     }
 
-    const result = await handler(req.body, authResult.user.uid);
-    if (!result.ok) {
-      if (result.retryAfterSeconds) {
-        res.setHeader('Retry-After', String(result.retryAfterSeconds));
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableFinished) {
+        abortController.abort();
       }
-      res.status(result.status).json({
-        error: result.error,
-        source: result.source,
-        ...(result.retryAfterSeconds
-          ? { retryAfterSeconds: result.retryAfterSeconds }
-          : {}),
-      });
-      return;
-    }
+    };
+    res.on('close', onClose);
 
-    res.status(200).json(result.data);
+    try {
+      const result = await handler(
+        req.body,
+        authResult.user.uid,
+        abortController.signal
+      );
+      if (abortController.signal.aborted || res.writableEnded) {
+        return;
+      }
+      if (!result.ok) {
+        if (result.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(result.retryAfterSeconds));
+        }
+        res.status(result.status).json({
+          error: result.error,
+          source: result.source,
+          ...(result.retryAfterSeconds
+            ? { retryAfterSeconds: result.retryAfterSeconds }
+            : {}),
+        });
+        return;
+      }
+
+      res.status(200).json(result.data);
+    } finally {
+      res.off('close', onClose);
+    }
   };
 }
 
@@ -228,32 +261,32 @@ export async function createWasteWiseApp() {
 
   app.post(
     '/api/analyze-waste',
-    handleJsonAiEndpoint('analyze-waste', (body, uid) =>
-      analyzeWasteImageRequest(body, undefined, uid)
+    handleJsonAiEndpoint('analyze-waste', (body, uid, signal) =>
+      analyzeWasteImageRequest(body, undefined, uid, signal)
     )
   );
   app.all('/api/analyze-waste', rejectWrongMethod('POST'));
 
   app.post(
     '/api/waste-chat',
-    handleJsonAiEndpoint('waste-chat', (body, uid) =>
-      wasteChatRequest(body, undefined, uid)
+    handleJsonAiEndpoint('waste-chat', (body, uid, signal) =>
+      wasteChatRequest(body, undefined, uid, signal)
     )
   );
   app.all('/api/waste-chat', rejectWrongMethod('POST'));
 
   app.post(
     '/api/research-review',
-    handleJsonAiEndpoint('research-review', (body, uid) =>
-      researchReviewRequest(body, undefined, uid)
+    handleJsonAiEndpoint('research-review', (body, uid, signal) =>
+      researchReviewRequest(body, undefined, uid, signal)
     )
   );
   app.all('/api/research-review', rejectWrongMethod('POST'));
 
   app.post(
     '/api/wise-ai',
-    handleJsonAiEndpoint('wise-ai', (body, uid) =>
-      wiseAiRequest(body, undefined, uid)
+    handleJsonAiEndpoint('wise-ai', (body, uid, signal) =>
+      wiseAiRequest(body, undefined, uid, signal)
     )
   );
   app.all('/api/wise-ai', rejectWrongMethod('POST'));

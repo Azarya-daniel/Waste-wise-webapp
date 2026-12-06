@@ -48,6 +48,34 @@ const MIN_SCAN_INTERVAL_MS = 1200;
 const DEFAULT_ANALYZE_TIMEOUT_MS = 45_000;
 const DEFAULT_CHAT_TIMEOUT_MS = 25_000;
 const DEFAULT_REVIEW_TIMEOUT_MS = 30_000;
+const MAX_TRANSIENT_429_RETRY_MS = 3_000;
+
+export type GeminiEndpointKind =
+  | 'analyze-waste'
+  | 'waste-chat'
+  | 'research-review'
+  | 'wise-ai';
+
+export interface GeminiClientLike {
+  models: {
+    generateContent: (params: Record<string, unknown>) => Promise<unknown>;
+  };
+  chats: {
+    create: (params: Record<string, unknown>) => {
+      sendMessage: (params: Record<string, unknown>) => Promise<unknown>;
+    };
+  };
+}
+
+let geminiClientFactoryForTesting:
+  | ((envConfig?: GeminiRuntimeEnv) => GeminiClientLike)
+  | null = null;
+
+export function setGeminiClientFactoryForTesting(
+  factory: ((envConfig?: GeminiRuntimeEnv) => GeminiClientLike) | null
+): void {
+  geminiClientFactoryForTesting = factory;
+}
 
 let upstreamQuotaCooldownUntilMs = 0;
 const lastUserScanRequestMs = new Map<string, number>();
@@ -63,46 +91,89 @@ function clampRetrySeconds(seconds: number): number {
   return Math.max(1, Math.min(MAX_RETRY_AFTER_SECONDS, Math.ceil(seconds)));
 }
 
-export function extractRetryAfterSeconds(err: unknown): number | undefined {
+function readHeaderValue(
+  headers:
+    | { get?: (name: string) => string | null }
+    | Record<string, unknown>
+    | undefined,
+  name: string
+): string | null {
+  if (!headers) return null;
+  if (typeof headers.get === 'function') {
+    return headers.get(name.toLowerCase()) || headers.get(name);
+  }
+  const rec = headers as Record<string, unknown>;
+  const val = rec[name.toLowerCase()] ?? rec[name];
+  return typeof val === 'string'
+    ? val
+    : typeof val === 'number'
+    ? String(val)
+    : null;
+}
+
+function extractRetryMsFromText(text: string): number | undefined {
+  if (!text) return undefined;
+  const retryDelayMatch = text.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i);
+  if (retryDelayMatch) {
+    const ms = Number(retryDelayMatch[1]) * 1000;
+    return Number.isFinite(ms) && ms > 0 ? Math.round(ms) : undefined;
+  }
+  const retryInMatch = text.match(
+    /retry\s+(?:in|after)\s+(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec|seconds?)/i
+  );
+  if (retryInMatch) {
+    const num = Number(retryInMatch[1]);
+    if (!Number.isFinite(num) || num <= 0) return undefined;
+    const unit = retryInMatch[2].toLowerCase();
+    return unit.startsWith('ms') ? Math.round(num) : Math.round(num * 1000);
+  }
+  return undefined;
+}
+
+export function extractRetryAfterMs(err: unknown): number | undefined {
   if (!err || typeof err !== 'object') {
     const rawStr = typeof err === 'string' ? err : '';
-    return extractRetrySecondsFromText(rawStr);
+    return extractRetryMsFromText(rawStr);
   }
 
   const errObj = err as {
     message?: unknown;
+    retryAfterMs?: unknown;
+    retryAfterSeconds?: unknown;
     headers?: { get?: (name: string) => string | null } | Record<string, unknown>;
     response?: {
       headers?: { get?: (name: string) => string | null } | Record<string, unknown>;
     };
   };
 
-  const readHeader = (
-    headers:
-      | { get?: (name: string) => string | null }
-      | Record<string, unknown>
-      | undefined
-  ): string | null => {
-    if (!headers) return null;
-    if (typeof headers.get === 'function') {
-      return headers.get('retry-after') || headers.get('Retry-After');
-    }
-    const rec = headers as Record<string, unknown>;
-    const val = rec['retry-after'] ?? rec['Retry-After'];
-    return typeof val === 'string' ? val : typeof val === 'number' ? String(val) : null;
-  };
+  if (
+    typeof errObj.retryAfterMs === 'number' &&
+    Number.isFinite(errObj.retryAfterMs) &&
+    errObj.retryAfterMs > 0
+  ) {
+    return Math.round(errObj.retryAfterMs);
+  }
+  if (
+    typeof errObj.retryAfterSeconds === 'number' &&
+    Number.isFinite(errObj.retryAfterSeconds) &&
+    errObj.retryAfterSeconds > 0
+  ) {
+    return Math.round(errObj.retryAfterSeconds * 1000);
+  }
 
-  const headerVal = readHeader(errObj.headers) || readHeader(errObj.response?.headers);
+  const headerVal =
+    readHeaderValue(errObj.headers, 'Retry-After') ||
+    readHeaderValue(errObj.response?.headers, 'Retry-After');
   if (headerVal) {
     const numeric = Number(headerVal.trim());
     if (Number.isFinite(numeric) && numeric > 0) {
-      return clampRetrySeconds(numeric);
+      return Math.round(numeric * 1000);
     }
     const parsedDate = Date.parse(headerVal);
     if (Number.isFinite(parsedDate)) {
-      const diffSec = (parsedDate - Date.now()) / 1000;
-      if (diffSec > 0) {
-        return clampRetrySeconds(diffSec);
+      const diffMs = parsedDate - Date.now();
+      if (diffMs > 0) {
+        return Math.round(diffMs);
       }
     }
   }
@@ -114,22 +185,13 @@ export function extractRetryAfterSeconds(err: unknown): number | undefined {
       ? errObj.message
       : String(err);
 
-  return extractRetrySecondsFromText(rawMessage);
+  return extractRetryMsFromText(rawMessage);
 }
 
-function extractRetrySecondsFromText(text: string): number | undefined {
-  if (!text) return undefined;
-  const retryDelayMatch = text.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i);
-  if (retryDelayMatch) {
-    return clampRetrySeconds(Number(retryDelayMatch[1]));
-  }
-  const retryInMatch = text.match(
-    /retry\s+(?:in|after)\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)/i
-  );
-  if (retryInMatch) {
-    return clampRetrySeconds(Number(retryInMatch[1]));
-  }
-  return undefined;
+export function extractRetryAfterSeconds(err: unknown): number | undefined {
+  const ms = extractRetryAfterMs(err);
+  if (ms === undefined || ms <= 0) return undefined;
+  return clampRetrySeconds(ms / 1000);
 }
 
 export function getRemainingUpstreamCooldownSeconds(): number {
@@ -152,6 +214,7 @@ export function resetQuotaCooldownForTesting(): void {
   upstreamQuotaCooldownUntilMs = 0;
   lastUserScanRequestMs.clear();
   inFlightImageAnalyses.clear();
+  geminiClientFactoryForTesting = null;
 }
 
 function readProcessEnv(): Record<string, string | undefined> | undefined {
@@ -287,30 +350,70 @@ class RequestTimeoutError extends Error {
   }
 }
 
+class RequestAbortedError extends Error {
+  constructor() {
+    super('The AI request was cancelled.');
+    this.name = 'RequestAbortedError';
+  }
+}
+
 async function withTimeoutAbort<T>(
   timeoutMs: number,
-  fn: (signal: AbortSignal) => Promise<T>
+  fn: (signal: AbortSignal, deadlineAtMs: number) => Promise<T>,
+  externalSignal?: AbortSignal
 ): Promise<T> {
-  const controller = new AbortController();
-  let timerId: ReturnType<typeof setTimeout> | undefined;
+  if (externalSignal?.aborted) {
+    throw new RequestAbortedError();
+  }
 
-  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+  const controller = new AbortController();
+  const deadlineAtMs = Date.now() + timeoutMs;
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  let externallyAborted = false;
+  let onExternalAbort: (() => void) | undefined;
+
+  const abortPromise = new Promise<never>((_resolve, reject) => {
     timerId = setTimeout(() => {
+      timedOut = true;
       controller.abort();
       reject(new RequestTimeoutError(timeoutMs));
     }, timeoutMs);
+
+    if (externalSignal) {
+      onExternalAbort = () => {
+        externallyAborted = true;
+        controller.abort();
+        reject(new RequestAbortedError());
+      };
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
   });
 
   try {
-    return await Promise.race([fn(controller.signal), timeoutPromise]);
+    return await Promise.race([fn(controller.signal, deadlineAtMs), abortPromise]);
+  } catch (err) {
+    if (timedOut) {
+      throw new RequestTimeoutError(timeoutMs);
+    }
+    if (externallyAborted || err instanceof RequestAbortedError) {
+      throw new RequestAbortedError();
+    }
+    throw err;
   } finally {
     if (timerId !== undefined) {
       clearTimeout(timerId);
     }
+    if (externalSignal && onExternalAbort) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
-export function getGeminiClient(envConfig?: GeminiRuntimeEnv): GoogleGenAI {
+export function getGeminiClient(envConfig?: GeminiRuntimeEnv): GeminiClientLike {
+  if (geminiClientFactoryForTesting) {
+    return geminiClientFactoryForTesting(envConfig);
+  }
   const apiKey = resolveApiKey(envConfig);
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
@@ -324,19 +427,147 @@ export function getGeminiClient(envConfig?: GeminiRuntimeEnv): GoogleGenAI {
         'User-Agent': 'aistudio-build',
       },
     },
-  });
+  }) as unknown as GeminiClientLike;
+}
+
+function getTimeoutMessageForEndpoint(endpoint: GeminiEndpointKind): string {
+  switch (endpoint) {
+    case 'waste-chat':
+      return 'The follow-up science assistant request timed out. Please try asking your question again.';
+    case 'research-review':
+      return 'The AI peer-review request timed out. Please try submitting your audit review again.';
+    case 'wise-ai':
+      return 'Wise AI took too long to respond and the request timed out. Please try sending your message again.';
+    case 'analyze-waste':
+    default:
+      return 'The AI analysis request timed out. Please try again with a smaller or clearer image.';
+  }
+}
+
+function asValidHttpStatus(val: unknown): number | undefined {
+  if (typeof val === 'number' && Number.isInteger(val) && val >= 100 && val <= 599) {
+    return val;
+  }
+  if (typeof val === 'string' && /^\d{3}$/.test(val.trim())) {
+    const parsed = Number(val.trim());
+    if (parsed >= 100 && parsed <= 599) return parsed;
+  }
+  return undefined;
+}
+
+export function extractStructuredHttpStatus(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') {
+    return undefined;
+  }
+  const rec = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+    response?: { status?: unknown; statusCode?: unknown };
+    error?: { code?: unknown; status?: unknown };
+    cause?: unknown;
+  };
+
+  const direct =
+    asValidHttpStatus(rec.status) ??
+    asValidHttpStatus(rec.statusCode) ??
+    asValidHttpStatus(rec.response?.status) ??
+    asValidHttpStatus(rec.response?.statusCode) ??
+    asValidHttpStatus(rec.error?.code) ??
+    asValidHttpStatus(rec.error?.status) ??
+    asValidHttpStatus(rec.code);
+  if (direct !== undefined) {
+    return direct;
+  }
+
+  if (rec.cause && typeof rec.cause === 'object') {
+    return extractStructuredHttpStatus(rec.cause);
+  }
+
+  return undefined;
+}
+
+function extractNetworkErrorCode(err: unknown): string | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const rec = err as { code?: unknown; cause?: unknown };
+  if (typeof rec.code === 'string' && rec.code.trim()) {
+    return rec.code.trim().toUpperCase();
+  }
+  if (rec.cause && typeof rec.cause === 'object') {
+    return extractNetworkErrorCode(rec.cause);
+  }
+  return undefined;
+}
+
+function isNetworkFailureError(err: unknown): boolean {
+  const netCode = extractNetworkErrorCode(err);
+  if (
+    netCode &&
+    (netCode === 'ECONNRESET' ||
+      netCode === 'ECONNREFUSED' ||
+      netCode === 'EPIPE' ||
+      netCode === 'ENOTFOUND' ||
+      netCode === 'EAI_AGAIN' ||
+      netCode === 'UND_ERR_SOCKET' ||
+      netCode === 'UND_ERR_HEADERS_TIMEOUT' ||
+      netCode === 'UND_ERR_BODY_TIMEOUT')
+  ) {
+    return true;
+  }
+
+  const raw = err instanceof Error ? err.message : String(err);
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes('fetch failed') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('network error') ||
+    lower.includes('networkerror') ||
+    lower.includes('socket hang up') ||
+    lower.includes('econnreset')
+  );
+}
+
+function isNetworkTimeoutError(err: unknown): boolean {
+  const netCode = extractNetworkErrorCode(err);
+  if (netCode === 'ETIMEDOUT' || netCode === 'UND_ERR_CONNECT_TIMEOUT') {
+    return true;
+  }
+  const raw = err instanceof Error ? err.message : String(err);
+  return (
+    raw.includes('DEADLINE_EXCEEDED') ||
+    raw.includes('ETIMEDOUT') ||
+    /\b504\b/.test(raw) ||
+    raw.toLowerCase().includes('timed out') ||
+    raw.toLowerCase().includes('timeout')
+  );
 }
 
 export function formatGeminiApiError(
   err: unknown,
-  envConfig?: GeminiRuntimeEnv
+  envConfig?: GeminiRuntimeEnv,
+  endpoint: GeminiEndpointKind = 'analyze-waste'
 ): FormattedGeminiError {
+  if (err instanceof RequestAbortedError) {
+    return {
+      status: 499,
+      source: 'validation',
+      message: 'The AI request was cancelled.',
+    };
+  }
+
   if (err instanceof RequestTimeoutError) {
     return {
       status: 504,
       source: 'timeout',
-      message:
-        'The AI analysis request timed out. Please try again with a smaller or clearer image.',
+      message: getTimeoutMessageForEndpoint(endpoint),
+    };
+  }
+
+  if (err instanceof Error && err.name === 'AbortError') {
+    return {
+      status: 499,
+      source: 'validation',
+      message: 'The AI request was cancelled.',
     };
   }
 
@@ -351,12 +582,68 @@ export function formatGeminiApiError(
     };
   }
 
+  // 1. Prefer structured HTTP status codes from SDK/response objects
+  const structuredStatus = extractStructuredHttpStatus(err);
+  if (structuredStatus !== undefined) {
+    if (structuredStatus === 401 || structuredStatus === 403) {
+      return {
+        status: 403,
+        source: 'auth',
+        message:
+          'Gemini API authentication failed. Please verify the server GEMINI_API_KEY configuration.',
+      };
+    }
+    if (structuredStatus === 429) {
+      const parsedRetry = extractRetryAfterSeconds(err);
+      const cooldownSeconds = recordUpstreamQuotaCooldown(parsedRetry);
+      return {
+        status: 429,
+        source: 'quota',
+        retryAfterSeconds: cooldownSeconds,
+        message: parsedRetry
+          ? `AI analysis is temporarily unavailable due to Gemini API usage limits. Please wait about ${cooldownSeconds} seconds before trying again.`
+          : 'AI analysis is temporarily unavailable due to Gemini API usage limits. Please wait a moment before trying again.',
+      };
+    }
+    if (structuredStatus === 404) {
+      return {
+        status: 502,
+        source: 'model',
+        message: `The configured Gemini model (${getConfiguredModelName(envConfig)}) is unavailable for this API endpoint.`,
+      };
+    }
+    if (structuredStatus === 503) {
+      return {
+        status: 503,
+        source: 'upstream',
+        message:
+          'The Gemini AI service is temporarily experiencing high demand. Please wait a few seconds and try again.',
+      };
+    }
+    if (structuredStatus === 502) {
+      return {
+        status: 502,
+        source: 'upstream',
+        message:
+          'The Gemini AI upstream gateway returned a temporary error (HTTP 502). Please try again.',
+      };
+    }
+    if (structuredStatus === 504) {
+      return {
+        status: 504,
+        source: 'timeout',
+        message: getTimeoutMessageForEndpoint(endpoint),
+      };
+    }
+  }
+
+  // 2. Fallback to token-safe message & semantic error checks
   if (
     raw.includes('API_KEY_INVALID') ||
     raw.includes('PERMISSION_DENIED') ||
     raw.includes('API key not valid') ||
-    raw.includes('401') ||
-    raw.includes('403')
+    /\b401\b/.test(raw) ||
+    /\b403\b/.test(raw)
   ) {
     return {
       status: 403,
@@ -367,7 +654,7 @@ export function formatGeminiApiError(
   }
 
   if (
-    raw.includes('429') ||
+    /\b429\b/.test(raw) ||
     raw.includes('RESOURCE_EXHAUSTED') ||
     raw.toLowerCase().includes('quota') ||
     raw.toLowerCase().includes('rate limit')
@@ -384,7 +671,7 @@ export function formatGeminiApiError(
     };
   }
 
-  if (raw.includes('NOT_FOUND') || raw.includes('404') || raw.includes('is not found')) {
+  if (raw.includes('NOT_FOUND') || /\b404\b/.test(raw) || raw.includes('is not found')) {
     return {
       status: 502,
       source: 'model',
@@ -393,7 +680,7 @@ export function formatGeminiApiError(
   }
 
   if (
-    raw.includes('503') ||
+    /\b503\b/.test(raw) ||
     raw.includes('UNAVAILABLE') ||
     raw.includes('high demand') ||
     raw.includes('overloaded')
@@ -406,17 +693,29 @@ export function formatGeminiApiError(
     };
   }
 
-  if (
-    raw.includes('DEADLINE_EXCEEDED') ||
-    raw.includes('ETIMEDOUT') ||
-    raw.toLowerCase().includes('timeout') ||
-    raw.toLowerCase().includes('aborted')
-  ) {
+  if (/\b502\b/.test(raw) || raw.includes('BAD_GATEWAY')) {
+    return {
+      status: 502,
+      source: 'upstream',
+      message:
+        'The Gemini AI upstream gateway returned a temporary error (HTTP 502). Please try again.',
+    };
+  }
+
+  if (isNetworkTimeoutError(err)) {
     return {
       status: 504,
       source: 'timeout',
+      message: getTimeoutMessageForEndpoint(endpoint),
+    };
+  }
+
+  if (isNetworkFailureError(err)) {
+    return {
+      status: 502,
+      source: 'upstream',
       message:
-        'The AI analysis request timed out. Please try again with a smaller or clearer image.',
+        'Unable to reach the Gemini AI service due to a temporary network error. Please try again.',
     };
   }
 
@@ -427,27 +726,161 @@ export function formatGeminiApiError(
   };
 }
 
-function isTransientUpstreamError(err: unknown): boolean {
-  if (err instanceof RequestTimeoutError) return false;
+function sleepWithAbort(delayMs: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new RequestAbortedError());
+  }
+  if (delayMs <= 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new RequestAbortedError());
+    };
+
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function classifyRetryDelayMs(
+  err: unknown,
+  attempt: number,
+  baseDelayMs: number,
+  maxDelayMs: number,
+  randomFn: () => number
+): { retryable: boolean; delayMs: number } {
+  if (
+    err instanceof RequestTimeoutError ||
+    err instanceof RequestAbortedError ||
+    (err instanceof Error && err.name === 'AbortError')
+  ) {
+    return { retryable: false, delayMs: 0 };
+  }
+
+  const structuredStatus = extractStructuredHttpStatus(err);
   const raw = err instanceof Error ? err.message : String(err);
-  return (
-    raw.includes('503') ||
+
+  // Never retry auth, bad-request, or missing-model errors
+  if (
+    structuredStatus === 400 ||
+    structuredStatus === 401 ||
+    structuredStatus === 403 ||
+    structuredStatus === 404
+  ) {
+    return { retryable: false, delayMs: 0 };
+  }
+
+  // Handle 429: retry ONCE only if upstream explicitly gave a short retry delay
+  const is429 =
+    structuredStatus === 429 ||
+    /\b429\b/.test(raw) ||
+    raw.includes('RESOURCE_EXHAUSTED');
+  if (is429) {
+    if (attempt >= 1) {
+      return { retryable: false, delayMs: 0 };
+    }
+    const retryMs = extractRetryAfterMs(err);
+    if (
+      retryMs !== undefined &&
+      retryMs > 0 &&
+      retryMs <= MAX_TRANSIENT_429_RETRY_MS
+    ) {
+      const jitter = Math.round(Math.max(0, Math.min(1, randomFn())) * 150);
+      return { retryable: true, delayMs: retryMs + jitter };
+    }
+    return { retryable: false, delayMs: 0 };
+  }
+
+  const isTransient =
+    structuredStatus === 503 ||
+    structuredStatus === 502 ||
+    /\b503\b/.test(raw) ||
+    /\b502\b/.test(raw) ||
     raw.includes('UNAVAILABLE') ||
     raw.includes('high demand') ||
     raw.includes('overloaded') ||
-    raw.includes('ECONNRESET')
-  );
+    raw.includes('BAD_GATEWAY') ||
+    isNetworkFailureError(err);
+
+  if (!isTransient) {
+    return { retryable: false, delayMs: 0 };
+  }
+
+  const expDelay = baseDelayMs * Math.pow(2, attempt);
+  const jitter = Math.round(Math.max(0, Math.min(1, randomFn())) * baseDelayMs * 0.5);
+  return {
+    retryable: true,
+    delayMs: Math.min(maxDelayMs, Math.round(expDelay + jitter)),
+  };
 }
 
-async function withTransientRetry<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (!isTransientUpstreamError(err)) {
-      throw err;
+export interface TransientRetryOptions {
+  signal: AbortSignal;
+  deadlineAtMs: number;
+  totalTimeoutMs: number;
+  maxRetries?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  randomFn?: () => number;
+}
+
+export async function withTransientRetry<T>(
+  fn: () => Promise<T>,
+  options: TransientRetryOptions
+): Promise<T> {
+  const maxRetries = options.maxRetries ?? 2;
+  const baseDelayMs = options.baseDelayMs ?? 450;
+  const maxDelayMs = options.maxDelayMs ?? 4_000;
+  const randomFn = options.randomFn ?? Math.random;
+  const minAttemptBudgetMs = Math.min(
+    1_500,
+    Math.max(100, Math.floor(options.totalTimeoutMs * 0.2))
+  );
+
+  for (let attempt = 0; ; attempt++) {
+    if (options.signal.aborted) {
+      throw new RequestAbortedError();
     }
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    return await fn();
+    if (Date.now() >= options.deadlineAtMs) {
+      throw new RequestTimeoutError(options.totalTimeoutMs);
+    }
+
+    try {
+      return await fn();
+    } catch (err) {
+      if (options.signal.aborted) {
+        throw err instanceof RequestTimeoutError || err instanceof RequestAbortedError
+          ? err
+          : new RequestAbortedError();
+      }
+      if (attempt >= maxRetries) {
+        throw err;
+      }
+
+      const decision = classifyRetryDelayMs(
+        err,
+        attempt,
+        baseDelayMs,
+        maxDelayMs,
+        randomFn
+      );
+      if (!decision.retryable) {
+        throw err;
+      }
+
+      const remainingMs = options.deadlineAtMs - Date.now();
+      if (remainingMs <= decision.delayMs + minAttemptBudgetMs) {
+        throw err;
+      }
+
+      await sleepWithAbort(decision.delayMs, options.signal);
+    }
   }
 }
 
@@ -644,10 +1077,180 @@ function buildImageRequestFingerprint(
   return `${uid}:${mimeType}:${cleanBase64.length}:${head}:${tail}:${userContext.trim()}`;
 }
 
+export interface ValidatedAnalyzeWastePayload {
+  cleanBase64: string;
+  detectedMime: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
+  trimmedContext: string;
+}
+
+export function validateAnalyzeWastePayload(
+  body: unknown
+): ServiceResult<ValidatedAnalyzeWastePayload> {
+  const payload = (body && typeof body === 'object' ? body : {}) as {
+    imageBase64?: unknown;
+    mimeType?: unknown;
+    userContext?: unknown;
+  };
+
+  if (
+    typeof payload.imageBase64 !== 'string' ||
+    payload.imageBase64.trim().length === 0
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      source: 'validation',
+      error: 'A valid base64 image payload is required.',
+    };
+  }
+
+  const declaredMime = normalizeImageMimeType(payload.mimeType);
+  if (!declaredMime) {
+    return {
+      ok: false,
+      status: 400,
+      source: 'validation',
+      error: 'Unsupported image format. Please upload JPEG, PNG, WEBP, or GIF.',
+    };
+  }
+
+  const cleanBase64 = payload.imageBase64
+    .replace(/^data:[^;]+;base64,/, '')
+    .replace(/\s+/g, '');
+
+  if (cleanBase64.length < 32) {
+    return {
+      ok: false,
+      status: 400,
+      source: 'validation',
+      error: 'Selected image appears empty or corrupted.',
+    };
+  }
+
+  if (cleanBase64.length > 5_200_000) {
+    return {
+      ok: false,
+      status: 413,
+      source: 'validation',
+      error:
+        'Image exceeds maximum allowed upload size. Please upload a smaller image.',
+    };
+  }
+
+  const detectedMime = detectImageMimeFromBase64(cleanBase64);
+  if (!detectedMime) {
+    return {
+      ok: false,
+      status: 400,
+      source: 'validation',
+      error:
+        'Uploaded file bytes do not match a valid JPEG, PNG, WEBP, or GIF image.',
+    };
+  }
+
+  const trimmedContext =
+    typeof payload.userContext === 'string'
+      ? payload.userContext.trim().slice(0, 400)
+      : '';
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      cleanBase64,
+      detectedMime,
+      trimmedContext,
+    },
+  };
+}
+
+export function validateAiEndpointPayload(
+  endpoint: GeminiEndpointKind,
+  body: unknown
+): ServiceResult<unknown> {
+  if (endpoint === 'analyze-waste') {
+    return validateAnalyzeWastePayload(body);
+  }
+  if (endpoint === 'waste-chat') {
+    const payload = (body && typeof body === 'object' ? body : {}) as {
+      message?: unknown;
+    };
+    if (
+      typeof payload.message !== 'string' ||
+      payload.message.trim().length === 0
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        source: 'validation',
+        error: 'Message text is required.',
+      };
+    }
+    if (payload.message.length > 4000) {
+      return {
+        ok: false,
+        status: 400,
+        source: 'validation',
+        error: 'Chat message exceeds maximum allowed length (4000 characters).',
+      };
+    }
+    return { ok: true, status: 200, data: payload };
+  }
+  if (endpoint === 'research-review') {
+    const payload = (body && typeof body === 'object' ? body : {}) as {
+      hypothesis?: unknown;
+    };
+    if (
+      typeof payload.hypothesis !== 'string' ||
+      payload.hypothesis.trim().length < 5
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        source: 'validation',
+        error: 'A valid hypothesis is required for scientific review.',
+      };
+    }
+    if (payload.hypothesis.length > 2000) {
+      return {
+        ok: false,
+        status: 400,
+        source: 'validation',
+        error: 'Hypothesis exceeds maximum allowed length (2000 characters).',
+      };
+    }
+    return { ok: true, status: 200, data: payload };
+  }
+  const payload = (body && typeof body === 'object' ? body : {}) as {
+    message?: unknown;
+  };
+  if (
+    typeof payload.message !== 'string' ||
+    payload.message.trim().length === 0
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      source: 'validation',
+      error: 'Please enter a message for Wise AI.',
+    };
+  }
+  if (payload.message.length > 4000) {
+    return {
+      ok: false,
+      status: 400,
+      source: 'validation',
+      error: 'Message exceeds maximum allowed length (4000 characters).',
+    };
+  }
+  return { ok: true, status: 200, data: payload };
+}
+
 export async function analyzeWasteImageRequest(
   body: unknown,
   envConfig?: GeminiRuntimeEnv,
-  verifiedUid = 'anonymous'
+  verifiedUid = 'anonymous',
+  requestSignal?: AbortSignal
 ): Promise<ServiceResult<{ analysis: WasteAnalysisResult }>> {
   const requestId = `scan_${Date.now().toString(36)}_${Math.random()
     .toString(36)
@@ -655,67 +1258,12 @@ export async function analyzeWasteImageRequest(
   const userTag = verifiedUid.slice(0, 8);
 
   try {
-    const payload = (body && typeof body === 'object' ? body : {}) as {
-      imageBase64?: unknown;
-      mimeType?: unknown;
-      userContext?: unknown;
-    };
-
-    if (
-      typeof payload.imageBase64 !== 'string' ||
-      payload.imageBase64.trim().length === 0
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'A valid base64 image payload is required.',
-      };
+    const validatedInput = validateAnalyzeWastePayload(body);
+    if (!validatedInput.ok) {
+      return validatedInput;
     }
 
-    const declaredMime = normalizeImageMimeType(payload.mimeType);
-    if (!declaredMime) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Unsupported image format. Please upload JPEG, PNG, WEBP, or GIF.',
-      };
-    }
-
-    const cleanBase64 = payload.imageBase64
-      .replace(/^data:[^;]+;base64,/, '')
-      .replace(/\s+/g, '');
-
-    if (cleanBase64.length < 32) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Selected image appears empty or corrupted.',
-      };
-    }
-
-    if (cleanBase64.length > 5_200_000) {
-      return {
-        ok: false,
-        status: 413,
-        source: 'validation',
-        error:
-          'Image exceeds maximum allowed upload size. Please upload a smaller image.',
-      };
-    }
-
-    const detectedMime = detectImageMimeFromBase64(cleanBase64);
-    if (!detectedMime) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error:
-          'Uploaded file bytes do not match a valid JPEG, PNG, WEBP, or GIF image.',
-      };
-    }
+    const { cleanBase64, detectedMime, trimmedContext } = validatedInput.data;
 
     const activeCooldown = getRemainingUpstreamCooldownSeconds();
     if (activeCooldown > 0) {
@@ -727,11 +1275,6 @@ export async function analyzeWasteImageRequest(
         error: `AI analysis is temporarily unavailable due to Gemini API usage limits. Please wait ${activeCooldown} seconds before trying again.`,
       };
     }
-
-    const trimmedContext =
-      typeof payload.userContext === 'string'
-        ? payload.userContext.trim().slice(0, 400)
-        : '';
 
     const fingerprint = buildImageRequestFingerprint(
       verifiedUid,
@@ -776,6 +1319,10 @@ export async function analyzeWasteImageRequest(
     const ai = getGeminiClient(envConfig);
     const model = getConfiguredModelName(envConfig);
     const timeoutMs = resolveTimeoutMs(DEFAULT_ANALYZE_TIMEOUT_MS, envConfig);
+    const minStrictRetryBudgetMs = Math.min(
+      8_000,
+      Math.max(400, Math.floor(timeoutMs * 0.2))
+    );
 
     console.info('[WasteWise AI] analyze-waste started', {
       requestId,
@@ -789,25 +1336,28 @@ export async function analyzeWasteImageRequest(
     const executeAnalysis = async (): Promise<
       ServiceResult<{ analysis: WasteAnalysisResult }>
     > => {
-      const invokeOnce = async (strictRetryHint: boolean) => {
-        const retryInstruction = strictRetryHint
-          ? '\nCRITICAL: Output ONLY a single valid JSON object conforming strictly to the schema, with no Markdown code fences, no commentary, and every required field populated.'
-          : '';
+      const attempt = await withTimeoutAbort(
+        timeoutMs,
+        async (abortSignal, deadlineAtMs) => {
+          const invokeOnce = async (strictRetryHint: boolean) => {
+            const retryInstruction = strictRetryHint
+              ? '\nCRITICAL: Output ONLY a single valid JSON object conforming strictly to the schema, with no Markdown code fences, no commentary, and every required field populated.'
+              : '';
 
-        const response = await withTimeoutAbort(timeoutMs, (abortSignal) =>
-          withTransientRetry(() =>
-            ai.models.generateContent({
-              model,
-              contents: {
-                parts: [
-                  {
-                    inlineData: {
-                      mimeType: detectedMime,
-                      data: cleanBase64,
-                    },
-                  },
-                  {
-                    text: `Analyze this photograph of any waste item, organic fraction, or material specimen as an environmental material scientist.${contextNote}
+            const response = await withTransientRetry(
+              () =>
+                ai.models.generateContent({
+                  model,
+                  contents: {
+                    parts: [
+                      {
+                        inlineData: {
+                          mimeType: detectedMime,
+                          data: cleanBase64,
+                        },
+                      },
+                      {
+                        text: `Analyze this photograph of any waste item, organic fraction, or material specimen as an environmental material scientist.${contextNote}
 Provide a rigorous, scientifically accurate classification across the full waste taxonomy (do NOT restrict to a small set of sample specimens).
 
 Classification & Inspection Protocol:
@@ -828,76 +1378,99 @@ Classification & Inspection Protocol:
 4. For organic/biodegradable items, populate subCategory, organicFraction, realistic biodegradation timescales, environmentalConsequences (such as anaerobic CH4 landfill emissions vs aerobic nutrient cycling), compostingSuitability (home aerobic compost C:N role vs municipal organics/Bokashi caution for cooked, oily, dairy, or meat-containing leftovers), and practical disposal/composting steps.
 5. For ambiguous visuals (hidden plastic mesh tea bags, fruit stickers, coated liners, dark/blurry pixels, unknown treatments on wood), set confidence to "medium" or "low" and explain exact limitations in uncertaintyNotes.
 6. Never invent local municipal facility addresses or unverified numerical claims.${retryInstruction}`,
+                      },
+                    ],
                   },
-                ],
-              },
-              config: {
-                abortSignal,
-                systemInstruction:
-                  'You are WasteWise Material Intelligence, an environmental chemistry, biodegradation, and waste engineering analyzer. Classify both organic/biodegradable waste and inorganic/composite materials accurately. Return only valid JSON matching the provided schema.',
-                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                responseMimeType: 'application/json',
-                responseSchema: WASTE_ANALYSIS_RESPONSE_SCHEMA,
-              },
-            })
-          )
-        );
+                  config: {
+                    abortSignal,
+                    systemInstruction:
+                      'You are WasteWise Material Intelligence, an environmental chemistry, biodegradation, and waste engineering analyzer. Classify both organic/biodegradable waste and inorganic/composite materials accurately. Return only valid JSON matching the provided schema.',
+                    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                    responseMimeType: 'application/json',
+                    responseSchema: WASTE_ANALYSIS_RESPONSE_SCHEMA,
+                  },
+                }),
+              {
+                signal: abortSignal,
+                deadlineAtMs,
+                totalTimeoutMs: timeoutMs,
+              }
+            );
 
-        const { rawText, finishReason, blockReason } =
-          extractGeminiResponseMeta(response as GeminiResponseLike);
+            const { rawText, finishReason, blockReason } =
+              extractGeminiResponseMeta(response as GeminiResponseLike);
 
-        if (!rawText) {
-          const reasonDetail = blockReason
-            ? `blocked (${blockReason})`
-            : finishReason && finishReason !== 'STOP'
-            ? `stopped (${finishReason})`
-            : 'empty output';
-          return {
-            error: `AI returned an empty analysis (${reasonDetail}). Please try again with a clearer image.`,
-            finishReason,
-            blockReason,
+            if (!rawText) {
+              const reasonDetail = blockReason
+                ? `blocked (${blockReason})`
+                : finishReason && finishReason !== 'STOP'
+                ? `stopped (${finishReason})`
+                : 'empty output';
+              return {
+                error: `AI returned an empty analysis (${reasonDetail}). Please try again with a clearer image.`,
+                finishReason,
+                blockReason,
+              };
+            }
+
+            try {
+              const parsed = extractJsonFromModelText(rawText);
+              const validated = validateAndNormalizeWasteAnalysis(parsed);
+              if (!validated.ok) {
+                return {
+                  error: validated.error,
+                  finishReason,
+                  blockReason,
+                };
+              }
+              return {
+                analysis: validated.data,
+                finishReason,
+                blockReason,
+              };
+            } catch (parseErr) {
+              return {
+                error:
+                  parseErr instanceof Error
+                    ? parseErr.message
+                    : 'AI returned malformed JSON output.',
+                finishReason,
+                blockReason,
+              };
+            }
           };
-        }
 
-        try {
-          const parsed = extractJsonFromModelText(rawText);
-          const validated = validateAndNormalizeWasteAnalysis(parsed);
-          if (!validated.ok) {
-            return {
-              error: validated.error,
-              finishReason,
-              blockReason,
-            };
+          const firstAttempt = await invokeOnce(false);
+          if (firstAttempt.analysis || firstAttempt.blockReason) {
+            return firstAttempt;
           }
-          return {
-            analysis: validated.data,
-            finishReason,
-            blockReason,
-          };
-        } catch (parseErr) {
-          return {
-            error:
-              parseErr instanceof Error
-                ? parseErr.message
-                : 'AI returned malformed JSON output.',
-            finishReason,
-            blockReason,
-          };
-        }
-      };
 
-      let attempt = await invokeOnce(false);
-      if (!attempt.analysis && !attempt.blockReason) {
-        console.warn(
-          '[WasteWise AI] analyze-waste first parse/validation failed, retrying once',
-          {
-            requestId,
-            userTag,
-            finishReason: attempt.finishReason,
+          const remainingMs = deadlineAtMs - Date.now();
+          if (abortSignal.aborted || remainingMs < minStrictRetryBudgetMs) {
+            console.warn(
+              '[WasteWise AI] analyze-waste skipping strict JSON retry due to remaining deadline budget',
+              {
+                requestId,
+                userTag,
+                remainingMs,
+              }
+            );
+            return firstAttempt;
           }
-        );
-        attempt = await invokeOnce(true);
-      }
+
+          console.warn(
+            '[WasteWise AI] analyze-waste first parse/validation failed, retrying once within shared deadline',
+            {
+              requestId,
+              userTag,
+              finishReason: firstAttempt.finishReason,
+              remainingMs,
+            }
+          );
+          return await invokeOnce(true);
+        },
+        requestSignal
+      );
 
       if (!attempt.analysis) {
         console.error('[WasteWise AI] analyze-waste failed validation', {
@@ -938,7 +1511,15 @@ Classification & Inspection Protocol:
 
     return await inFlightPromise;
   } catch (err) {
-    const formatted = formatGeminiApiError(err, envConfig);
+    const formatted = formatGeminiApiError(err, envConfig, 'analyze-waste');
+    if (
+      formatted.status === 502 ||
+      formatted.status === 503 ||
+      formatted.status === 504 ||
+      formatted.status === 499
+    ) {
+      lastUserScanRequestMs.delete(verifiedUid);
+    }
     console.error('[WasteWise AI] analyze-waste error', {
       requestId,
       userTag,
@@ -961,7 +1542,8 @@ Classification & Inspection Protocol:
 export async function wasteChatRequest(
   body: unknown,
   envConfig?: GeminiRuntimeEnv,
-  verifiedUid = 'anonymous'
+  verifiedUid = 'anonymous',
+  requestSignal?: AbortSignal
 ): Promise<ServiceResult<{ reply: string }>> {
   const userTag = verifiedUid.slice(0, 8);
   try {
@@ -971,25 +1553,9 @@ export async function wasteChatRequest(
       message?: unknown;
     };
 
-    if (
-      typeof payload.message !== 'string' ||
-      payload.message.trim().length === 0
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Message text is required.',
-      };
-    }
-
-    if (payload.message.length > 4000) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Chat message exceeds maximum allowed length (4000 characters).',
-      };
+    const validation = validateAiEndpointPayload('waste-chat', payload);
+    if (!validation.ok) {
+      return validation as ServiceResult<{ reply: string }>;
     }
 
     const activeCooldown = getRemainingUpstreamCooldownSeconds();
@@ -1003,7 +1569,7 @@ export async function wasteChatRequest(
       };
     }
 
-    const safeMessage = payload.message.trim().slice(0, 2000);
+    const safeMessage = (payload.message as string).trim().slice(0, 2000);
     const safeHistory = Array.isArray(payload.history)
       ? payload.history
           .slice(-16)
@@ -1027,28 +1593,38 @@ export async function wasteChatRequest(
     const ai = getGeminiClient(envConfig);
     const timeoutMs = resolveTimeoutMs(DEFAULT_CHAT_TIMEOUT_MS, envConfig);
 
-    const response = await withTimeoutAbort(timeoutMs, (abortSignal) => {
-      const chat = ai.chats.create({
-        model: getConfiguredModelName(envConfig),
-        history: safeHistory,
-        config: {
-          abortSignal,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction: `You are the WasteWise Environmental Science & Material Chemistry assistant. Answer follow-up questions accurately, concisely, and with scientific rigor.
+    const response = await withTimeoutAbort(
+      timeoutMs,
+      (abortSignal, deadlineAtMs) => {
+        const chat = ai.chats.create({
+          model: getConfiguredModelName(envConfig),
+          history: safeHistory,
+          config: {
+            abortSignal,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            systemInstruction: `You are the WasteWise Environmental Science & Material Chemistry assistant. Answer follow-up questions accurately, concisely, and with scientific rigor.
 Active scanned specimen report: ${contextJson}
 Guidelines:
 - Reference polymer chemistry, biodegradation pathways, composting C:N balance, anaerobic vs aerobic decomposition, thermodynamics, or lifecycle science accurately.
 - Never fabricate local municipal rules, recycling facility names, or unverified statistics.
 - When municipal composting or recycling rules vary by jurisdiction, remind the user to verify with their local waste authority.`,
-        },
-      });
-      return withTransientRetry(() =>
-        chat.sendMessage({
-          message: safeMessage,
-          config: { abortSignal },
-        })
-      );
-    });
+          },
+        });
+        return withTransientRetry(
+          () =>
+            chat.sendMessage({
+              message: safeMessage,
+              config: { abortSignal },
+            }),
+          {
+            signal: abortSignal,
+            deadlineAtMs,
+            totalTimeoutMs: timeoutMs,
+          }
+        );
+      },
+      requestSignal
+    );
 
     const { rawText } = extractGeminiResponseMeta(
       response as GeminiResponseLike
@@ -1069,7 +1645,7 @@ Guidelines:
       data: { reply: rawText },
     };
   } catch (err) {
-    const formatted = formatGeminiApiError(err, envConfig);
+    const formatted = formatGeminiApiError(err, envConfig, 'waste-chat');
     console.error('[WasteWise AI] waste-chat error', {
       userTag,
       status: formatted.status,
@@ -1091,7 +1667,8 @@ Guidelines:
 export async function researchReviewRequest(
   body: unknown,
   envConfig?: GeminiRuntimeEnv,
-  verifiedUid = 'anonymous'
+  verifiedUid = 'anonymous',
+  requestSignal?: AbortSignal
 ): Promise<ServiceResult<{ review: string }>> {
   const userTag = verifiedUid.slice(0, 8);
   try {
@@ -1103,25 +1680,9 @@ export async function researchReviewRequest(
       observations?: unknown;
     };
 
-    if (
-      typeof payload.hypothesis !== 'string' ||
-      payload.hypothesis.trim().length < 5
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'A valid hypothesis is required for scientific review.',
-      };
-    }
-
-    if (payload.hypothesis.length > 2000) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Hypothesis exceeds maximum allowed length (2000 characters).',
-      };
+    const validation = validateAiEndpointPayload('research-review', payload);
+    if (!validation.ok) {
+      return validation as ServiceResult<{ review: string }>;
     }
 
     const activeCooldown = getRemainingUpstreamCooldownSeconds();
@@ -1155,19 +1716,28 @@ Provide:
 3. Quantitative insight from the recorded kg proportions (using ONLY the provided numbers)
 4. Recommended next experimental step`;
 
-    const response = await withTimeoutAbort(timeoutMs, (abortSignal) =>
-      withTransientRetry(() =>
-        ai.models.generateContent({
-          model: getConfiguredModelName(envConfig),
-          contents: prompt,
-          config: {
-            abortSignal,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            systemInstruction:
-              'You are a scientific peer reviewer for environmental waste audits. Be encouraging, rigorous, and strictly stick to the numbers provided without inventing data.',
-          },
-        })
-      )
+    const response = await withTimeoutAbort(
+      timeoutMs,
+      (abortSignal, deadlineAtMs) =>
+        withTransientRetry(
+          () =>
+            ai.models.generateContent({
+              model: getConfiguredModelName(envConfig),
+              contents: prompt,
+              config: {
+                abortSignal,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                systemInstruction:
+                  'You are a scientific peer reviewer for environmental waste audits. Be encouraging, rigorous, and strictly stick to the numbers provided without inventing data.',
+              },
+            }),
+          {
+            signal: abortSignal,
+            deadlineAtMs,
+            totalTimeoutMs: timeoutMs,
+          }
+        ),
+      requestSignal
     );
 
     const { rawText } = extractGeminiResponseMeta(
@@ -1188,7 +1758,7 @@ Provide:
       data: { review: rawText },
     };
   } catch (err) {
-    const formatted = formatGeminiApiError(err, envConfig);
+    const formatted = formatGeminiApiError(err, envConfig, 'research-review');
     console.error('[WasteWise AI] research-review error', {
       userTag,
       status: formatted.status,
@@ -1230,7 +1800,8 @@ const DEFAULT_WISE_AI_TIMEOUT_MS = 30_000;
 export async function wiseAiRequest(
   body: unknown,
   envConfig?: GeminiRuntimeEnv,
-  verifiedUid = 'anonymous'
+  verifiedUid = 'anonymous',
+  requestSignal?: AbortSignal
 ): Promise<
   ServiceResult<{
     reply: string;
@@ -1247,25 +1818,13 @@ export async function wiseAiRequest(
       conversationTitle?: unknown;
     };
 
-    if (
-      typeof payload.message !== 'string' ||
-      payload.message.trim().length === 0
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Please enter a message for Wise AI.',
-      };
-    }
-
-    if (payload.message.length > 4000) {
-      return {
-        ok: false,
-        status: 400,
-        source: 'validation',
-        error: 'Message exceeds maximum allowed length (4000 characters).',
-      };
+    const validation = validateAiEndpointPayload('wise-ai', payload);
+    if (!validation.ok) {
+      return validation as ServiceResult<{
+        reply: string;
+        depth: WiseAiDepth;
+        generatedAt: string;
+      }>;
     }
 
     const activeCooldown = getRemainingUpstreamCooldownSeconds();
@@ -1280,7 +1839,7 @@ export async function wiseAiRequest(
     }
 
     const depth = normalizeWiseAiDepth(payload.depth);
-    const safeMessage = payload.message.trim().slice(0, 4000);
+    const safeMessage = (payload.message as string).trim().slice(0, 4000);
     const safeTitle =
       typeof payload.conversationTitle === 'string' &&
       payload.conversationTitle.trim().length > 0
@@ -1346,23 +1905,33 @@ Domain Expertise:
    - Never fabricate municipal facility addresses, statistics, or citations.
    - Format answers with concise headings (###), bullet points (- ), and **bold** key terms for fast scanning.`;
 
-    const response = await withTimeoutAbort(timeoutMs, (abortSignal) => {
-      const chat = ai.chats.create({
-        model: getConfiguredModelName(envConfig),
-        history: normalizedTurns,
-        config: {
-          abortSignal,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction,
-        },
-      });
-      return withTransientRetry(() =>
-        chat.sendMessage({
-          message: safeMessage,
-          config: { abortSignal },
-        })
-      );
-    });
+    const response = await withTimeoutAbort(
+      timeoutMs,
+      (abortSignal, deadlineAtMs) => {
+        const chat = ai.chats.create({
+          model: getConfiguredModelName(envConfig),
+          history: normalizedTurns,
+          config: {
+            abortSignal,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            systemInstruction,
+          },
+        });
+        return withTransientRetry(
+          () =>
+            chat.sendMessage({
+              message: safeMessage,
+              config: { abortSignal },
+            }),
+          {
+            signal: abortSignal,
+            deadlineAtMs,
+            totalTimeoutMs: timeoutMs,
+          }
+        );
+      },
+      requestSignal
+    );
 
     const { rawText } = extractGeminiResponseMeta(
       response as GeminiResponseLike
@@ -1387,7 +1956,7 @@ Domain Expertise:
       },
     };
   } catch (err) {
-    const formatted = formatGeminiApiError(err, envConfig);
+    const formatted = formatGeminiApiError(err, envConfig, 'wise-ai');
     console.error('[WasteWise AI] wise-ai error', {
       userTag,
       status: formatted.status,

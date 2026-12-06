@@ -1,4 +1,7 @@
-import type { GeminiRuntimeEnv } from '../../src/lib/wasteGeminiService.ts';
+import {
+  validateAiEndpointPayload,
+  type GeminiRuntimeEnv,
+} from '../../src/lib/wasteGeminiService.ts';
 import {
   authenticateFirebaseRequest,
   type FirebaseAuthEnv,
@@ -418,6 +421,25 @@ export async function authorizeAndRateLimitAiPost(
   const parsedBody = await parseRequestJsonBody(context.request, cors.headers);
   if (!parsedBody.ok) {
     return { ok: false, response: parsedBody.response };
+  }
+
+  const payloadValidation = validateAiEndpointPayload(
+    endpoint,
+    parsedBody.body
+  );
+  if (!payloadValidation.ok) {
+    return {
+      ok: false,
+      response: jsonResponse(
+        payloadValidation.status,
+        {
+          error: payloadValidation.error,
+          source: payloadValidation.source,
+        },
+        undefined,
+        cors.headers
+      ),
+    };
   }
 
   const rateResult = await enforceRateLimit(
