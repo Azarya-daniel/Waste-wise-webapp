@@ -10,7 +10,12 @@ export interface MaterialScienceEntry {
   thermalBehavior: string;
   degradationRange: string;
   recyclingEnergySavings: string;
-  recyclabilityTier: 'High Circularity' | 'Moderate / Downcycled' | 'Specialized Recovery' | 'Biological Loop';
+  recyclabilityTier:
+    | 'High Circularity'
+    | 'Moderate / Downcycled'
+    | 'Specialized Recovery'
+    | 'Biological Loop'
+    | 'Hazardous / Controlled Disposal';
   molecularSummary: string;
   recyclingProcess: string;
   environmentalImpact: string;
@@ -28,7 +33,7 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     id: 'pet-1',
     name: 'Polyethylene Terephthalate (PET)',
     code: 'Resin #1',
-    category: 'Plastic Polymer',
+    category: 'Plastic Waste',
     chemicalFormula: '(C₁₀H₈O₄)ₙ',
     densityRange: '1.33 – 1.40 g/cm³',
     thermalBehavior: 'Tg ≈ 70–80 °C · Tm ≈ 250–260 °C',
@@ -57,7 +62,7 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     id: 'hdpe-2',
     name: 'High-Density Polyethylene (HDPE)',
     code: 'Resin #2',
-    category: 'Plastic Polymer',
+    category: 'Plastic Waste',
     chemicalFormula: '(C₂H₄)ₙ (linear chains)',
     densityRange: '0.94 – 0.97 g/cm³',
     thermalBehavior: 'Tg ≈ -110 °C · Tm ≈ 130–137 °C',
@@ -85,7 +90,7 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     id: 'pvc-3',
     name: 'Polyvinyl Chloride (PVC)',
     code: 'Resin #3',
-    category: 'Plastic Polymer',
+    category: 'Plastic Waste',
     chemicalFormula: '(C₂H₃Cl)ₙ',
     densityRange: '1.30 – 1.45 g/cm³',
     thermalBehavior: 'Tg ≈ 80 °C · Degrades > 140 °C releasing HCl gas',
@@ -110,10 +115,38 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     },
   },
   {
+    id: 'ldpe-4',
+    name: 'Low-Density Polyethylene (LDPE / LLDPE)',
+    code: 'Resin #4',
+    category: 'Plastic Waste',
+    chemicalFormula: '(C₂H₄)ₙ (branched chains)',
+    densityRange: '0.91 – 0.94 g/cm³',
+    thermalBehavior: 'Tg ≈ -120 °C · Tm ≈ 105–115 °C',
+    degradationRange: 'Decades to centuries; fragments into persistent film microplastics',
+    recyclingEnergySavings: '~60–75% energy savings when recovered via clean film drop-off',
+    recyclabilityTier: 'Moderate / Downcycled',
+    molecularSummary:
+      'Long and short alkyl side-branches prevent tight crystal packing, producing flexible, puncture-resistant films used in grocery bags, shrink wrap, and squeeze bottles.',
+    recyclingProcess:
+      'Storefront dry film collection (never loose in curbside carts) → air classification → dry/wet shredding → agglomerating → extrusion into composite decking lumber or trash bags.',
+    environmentalImpact:
+      'Lightweight films blow easily from open bins into waterways, posing acute ingestion and entanglement hazards for marine wildlife.',
+    contaminationRisks: [
+      'Loose plastic films wrap around MRF disc-screen shafts and halt sorting lines.',
+      'Multilayer laminated pouches (PE + nylon/EVOH) look like LDPE but cannot be re-extruded together.',
+    ],
+    comparisonScores: {
+      circularity: 46,
+      energyRetention: 66,
+      marinePersistence: 92,
+      sortingDifficulty: 78,
+    },
+  },
+  {
     id: 'pp-5',
     name: 'Polypropylene (PP)',
     code: 'Resin #5',
-    category: 'Plastic Polymer',
+    category: 'Plastic Waste',
     chemicalFormula: '(C₃H₆)ₙ',
     densityRange: '0.89 – 0.91 g/cm³',
     thermalBehavior: 'Tg ≈ -10 °C · Tm ≈ 160–166 °C',
@@ -138,10 +171,66 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     },
   },
   {
+    id: 'ps-6',
+    name: 'Polystyrene & Expanded Foam (PS / EPS)',
+    code: 'Resin #6',
+    category: 'Plastic Waste',
+    chemicalFormula: '(C₈H₈)ₙ',
+    densityRange: '1.04 – 1.06 g/cm³ (solid) · 0.015 – 0.05 g/cm³ (EPS foam)',
+    thermalBehavior: 'Tg ≈ 95–105 °C (amorphous rigid or pentane-expanded foam)',
+    degradationRange: 'Extremely persistent (> 500 years); brittle UV cleavage into micro-beads',
+    recyclingEnergySavings: 'Low curbside viability; specialized densification saves ~70% vs. virgin styrene',
+    recyclabilityTier: 'Specialized Recovery',
+    molecularSummary:
+      'Bulky phenyl side rings create a stiff, glassy amorphous polymer used in rigid cutlery and expanded thermal insulation or food clamshells (~95% trapped air in EPS).',
+    recyclingProcess:
+      'Excluded from most curbside bins due to low mass-to-volume ratio and food grease; requires dedicated cold-compaction densifiers or solvent purification into picture frames and insulation.',
+    environmentalImpact:
+      'Expanded EPS beads crumble into wind-borne spheres that persist in sediments and adsorb hydrophobic organic contaminants.',
+    contaminationRisks: [
+      'EPS shatters inside MRF compactors and contaminates paper bales.',
+      'Residual grease/sauce renders food-service foam unrecoverable mechanically.',
+    ],
+    comparisonScores: {
+      circularity: 18,
+      energyRetention: 38,
+      marinePersistence: 96,
+      sortingDifficulty: 91,
+    },
+  },
+  {
+    id: 'pla-7',
+    name: 'Polylactic Acid (PLA) & Bioplastics',
+    code: 'Resin #7 · Bioplastic',
+    category: 'Plastic Waste',
+    chemicalFormula: '(C₃H₄O₂)ₙ',
+    densityRange: '1.24 – 1.27 g/cm³',
+    thermalBehavior: 'Tg ≈ 55–60 °C · Tm ≈ 150–175 °C (softens in hot water)',
+    degradationRange: '60 – 180 days ONLY in industrial > 58 °C composting; persists years in home compost or ocean',
+    recyclingEnergySavings: 'Biogenic feedstock, but contaminates #1 PET mechanical recycling',
+    recyclabilityTier: 'Specialized Recovery',
+    molecularSummary:
+      'An aliphatic polyester fermented from plant dextrose (corn/sugarcane) and polymerized via lactide ring-opening. Although bio-based, PLA is a rigid synthetic-behavior thermoplastic—NOT backyard compostable.',
+    recyclingProcess:
+      'Must be routed strictly to certified industrial composting facilities (ASTM D6400 / EN 13432) or specialized chemical depolymerization; keep completely out of #1 PET recycling and home compost heaps.',
+    environmentalImpact:
+      '"Biodegradable" marketing misleads consumers into littering or home composting PLA, where ambient temperatures below Tg (58 °C) prevent abiotic hydrolysis and microbial mineralization.',
+    contaminationRisks: [
+      'PLA resembles clear PET #1 cups visually and causes haze/clumping at PET melt temperatures.',
+      'Home compost piles rarely stay above 58 °C long enough to depolymerize PLA.',
+    ],
+    comparisonScores: {
+      circularity: 35,
+      energyRetention: 52,
+      marinePersistence: 78,
+      sortingDifficulty: 86,
+    },
+  },
+  {
     id: 'alu-metal',
     name: 'Aluminum Alloy (Beverage & Foil Stock)',
     code: 'ALU 41',
-    category: 'Metal',
+    category: 'Metal Waste',
     chemicalFormula: 'Al (Alloys 3004 / 5182, < 2% Mg/Mn)',
     densityRange: '2.70 g/cm³',
     thermalBehavior: 'Melting Point 660 °C (pure Al)',
@@ -169,7 +258,7 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     id: 'soda-glass',
     name: 'Soda-Lime Silicate Glass',
     code: 'GL 70–72',
-    category: 'Glass',
+    category: 'Glass Waste',
     chemicalFormula: 'SiO₂ (~72%) · Na₂O (~14%) · CaO (~10%)',
     densityRange: '2.48 – 2.52 g/cm³',
     thermalBehavior: 'Tg ≈ 560 °C · Working Melt ≈ 1,450 °C',
@@ -197,7 +286,7 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     id: 'cellulose-paper',
     name: 'Corrugated Cardboard & Kraft Cellulose',
     code: 'PAP 20–22',
-    category: 'Paper & Cardboard',
+    category: 'Paper and Cardboard',
     chemicalFormula: '(C₆H₁₀O₅)ₙ + residual lignin',
     densityRange: '0.65 – 0.90 g/cm³ (bulk sheet)',
     thermalBehavior: 'Thermal charring > 230 °C (non-thermoplastic)',
@@ -253,7 +342,7 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
     id: 'organic-bio',
     name: 'Food Scraps & Compostable Organics',
     code: 'BIO / FOR',
-    category: 'Organic',
+    category: 'Organic / Biodegradable Waste',
     chemicalFormula: 'Carbohydrates, Proteins, Lipids, Lignocellulose',
     densityRange: '0.50 – 1.05 g/cm³ (moisture-dependent)',
     thermalBehavior: 'Thermophilic composting peaks at 55–65 °C via microbial respiration',
@@ -275,6 +364,202 @@ export const MATERIAL_ENCYCLOPEDIA: MaterialScienceEntry[] = [
       energyRetention: 74,
       marinePersistence: 5,
       sortingDifficulty: 36,
+    },
+  },
+  {
+    id: 'cotton-textile',
+    name: 'Cotton & Blended Apparel Textiles',
+    code: 'TEX 60–62',
+    category: 'Textile Waste',
+    chemicalFormula: '(C₆H₁₀O₅)ₙ (Cellulose) + PET/Elastane/Dyes',
+    densityRange: '1.50 – 1.54 g/cm³ (cotton) · 1.38 g/cm³ (PET)',
+    thermalBehavior: 'Cotton chars > 250 °C · Polyester blends melt ~250 °C',
+    degradationRange: 'Months (untreated fiber) to centuries (polyester threads, reactive dyes & blends)',
+    recyclingEnergySavings: 'Textile reuse/fiber recovery cuts agricultural water & dye effluent by > 80%',
+    recyclabilityTier: 'Moderate / Downcycled',
+    molecularSummary:
+      'Even "organic cotton" garments undergo scouring, bleaching, reactive/azo dyeing, resin finishing, and assembly with polyester sewing thread or elastane—placing apparel in Textile Waste rather than food/garden compost.',
+    recyclingProcess:
+      'Wearable reuse grading → mechanical shredding into insulation/wiping rags → emerging chemical solvent pulping (cellulose regeneration) where pure mono-fibers can be verified.',
+    environmentalImpact:
+      'Synthetic microfibers shed during laundering enter waterways, while dyes and softeners in blended clothing leach into compost or landfill leachates.',
+    contaminationRisks: [
+      'Mixed cotton-polyester blends cannot be cleanly regenerated by single-solvent chemical recyclers.',
+      'Metal zippers, buttons, and printed plastisol graphics must be removed before shredding.',
+    ],
+    comparisonScores: {
+      circularity: 48,
+      energyRetention: 62,
+      marinePersistence: 64,
+      sortingDifficulty: 79,
+    },
+  },
+  {
+    id: 'vulcanized-rubber',
+    name: 'Vulcanized Natural & Synthetic Rubber',
+    code: 'ELAST / SBR',
+    category: 'Rubber Waste',
+    chemicalFormula: 'Polyisoprene / SBR + Sulfur Cross-links + Carbon Black',
+    densityRange: '1.10 – 1.25 g/cm³ (compounded)',
+    thermalBehavior: 'Thermoset elastomer (chars/pyrolyzes > 300 °C; does not remelt)',
+    degradationRange: 'Centuries; tire wear particles leach 6PPD-quinone & zinc additives',
+    recyclingEnergySavings: 'Crumb rubber & retreading displace virgin synthetic elastomer energy',
+    recyclabilityTier: 'Specialized Recovery',
+    molecularSummary:
+      'Covalent disulfide bridges created during vulcanization prevent chains from flowing upon heating, distinguishing thermoset rubbers from remeltable thermoplastics.',
+    recyclingProcess:
+      'Ambient/cryogenic grinding into crumb rubber for athletic turf, molded mats, or rubberized asphalt; retreading for intact tire casings.',
+    environmentalImpact:
+      'Uncontrolled tire fires emit dense polycyclic aromatic hydrocarbons (PAHs) and toxic oil runoff; outdoor stockpiles collect rainwater and breed disease vectors.',
+    contaminationRisks: [
+      'Rubberized coatings bonded to steel or brass hardware create mixed composites.',
+      'Vulcanized elastomers contaminate thermoplastic recycling extruders.',
+    ],
+    comparisonScores: {
+      circularity: 32,
+      energyRetention: 49,
+      marinePersistence: 93,
+      sortingDifficulty: 84,
+    },
+  },
+  {
+    id: 'tetrapak-composite',
+    name: 'Tetra Pak & Plastic-Lined Paperboard',
+    code: 'C/PAP 81–84',
+    category: 'Mixed / Composite Waste',
+    chemicalFormula: 'Kraft Paperboard (~70–75%) + LDPE (~20–25%) + Al Foil (~5%)',
+    densityRange: '0.85 – 1.05 g/cm³ (laminated sheet)',
+    thermalBehavior: 'Cellulose chars > 230 °C · LDPE liner softens ~110 °C',
+    degradationRange: 'Cellulose decomposes slowly while LDPE/aluminum barrier persists indefinitely',
+    recyclingEnergySavings: 'Specialized hydrapulping recovers ~70% high-grade virgin Kraft fiber',
+    recyclabilityTier: 'Specialized Recovery',
+    molecularSummary:
+      'Multi-layer barrier laminate bonding bleached paperboard to internal/external LDPE moisture films (and aluminum foil in shelf-stable aseptic cartons) to block oxygen and UV light.',
+    recyclingProcess:
+      'Requires high-shear rotary hydrapulpers in carton-certified mills to separate cellulose fibers from poly-aluminum ("polyAl") rejects; NOT accepted in home compost.',
+    environmentalImpact:
+      'Putting laminated cartons or PE-coated coffee cups into compost leaves persistent LDPE film fragments; standard dry paper mills reject them when capacity is unavailable.',
+    contaminationRisks: [
+      'Incomplete rinsing causes fermented dairy/juice mold in collection bales.',
+      'PolyAl residual layer requires separate downstream composite molding.',
+    ],
+    comparisonScores: {
+      circularity: 44,
+      energyRetention: 58,
+      marinePersistence: 72,
+      sortingDifficulty: 81,
+    },
+  },
+  {
+    id: 'thermal-receipt',
+    name: 'Thermal Receipt Paper (BPA / BPS Coated)',
+    code: 'CHEM / PAP',
+    category: 'Mixed / Composite Waste',
+    chemicalFormula: 'Cellulose Base + Leuco Dye + Bisphenol A/S Developer',
+    densityRange: '0.75 – 0.90 g/cm³',
+    thermalBehavior: 'Coating darkens irreversibly at 70–110 °C via dye-acid reaction',
+    degradationRange: 'Cellulose decays slowly; bisphenol developer leaches into water/compost',
+    recyclingEnergySavings: 'Negative value if mixed into paper mills (introduces BPA/BPS to recycled tissue)',
+    recyclabilityTier: 'Hazardous / Controlled Disposal',
+    molecularSummary:
+      'Unlike plain office paper, point-of-sale thermal paper carries a heat-reactive surface coating of fluoran leuco dyes and free bisphenol A (BPA) or bisphenol S (BPS) endocrine-disrupting developers.',
+    recyclingProcess:
+      'Excluded from paper recycling and composting. Dispose in residual solid waste (or refuse paper receipts when digital options exist) so bisphenols do not enter recycled paper pulp.',
+    environmentalImpact:
+      'Recycling thermal receipts transfers BPA/BPS into recycled paper towels, food cartons, and mill wastewater effluent.',
+    contaminationRisks: [
+      'Visually resembles ordinary white paper yet contaminates clean office-paper bales.',
+      'Never add thermal receipts to worm bins or home compost.',
+    ],
+    comparisonScores: {
+      circularity: 8,
+      energyRetention: 15,
+      marinePersistence: 48,
+      sortingDifficulty: 90,
+    },
+  },
+  {
+    id: 'li-ion-battery',
+    name: 'Lithium-Ion & Household Batteries',
+    code: 'HHW / UN3480',
+    category: 'Hazardous Household Waste',
+    chemicalFormula: 'LiCoO₂/NMC/LFP + Graphite + LiPF₆ Carbonate Electrolyte',
+    densityRange: '2.10 – 2.80 g/cm³ (cell package)',
+    thermalBehavior: 'Thermal runaway onset 130–180 °C upon short circuit or crush',
+    degradationRange: 'Non-biodegradable; reactive metals & fluorinated electrolytes leach rapidly',
+    recyclingEnergySavings: 'Hydrometallurgical/direct recycling saves > 50–70% Co, Ni, Li mining',
+    recyclabilityTier: 'Hazardous / Controlled Disposal',
+    molecularSummary:
+      'High-energy electrochemical cells pairing lithium-intercalated transition metal oxides with flammable organic carbonate electrolytes. Never discard in municipal trash or curbside recycling.',
+    recyclingProcess:
+      'Tape exposed terminals individually → place in non-conductive container → deliver to certified battery drop-off or HHW center for safe discharge, shredding under inert atmosphere, and black-mass refining.',
+    environmentalImpact:
+      'Crushing inside garbage or MRF compactor trucks triggers exothermic thermal runaway fires; unmanaged disposal leaches cobalt, nickel, copper, cadmium, or mercury.',
+    contaminationRisks: [
+      'Swollen, dented, or punctured lithium cells pose immediate fire and toxic HF gas risk.',
+      'Button/coin cells and NiMH/alkaline cells should never enter household compost or glass/metal bins.',
+    ],
+    comparisonScores: {
+      circularity: 62,
+      energyRetention: 80,
+      marinePersistence: 99,
+      sortingDifficulty: 95,
+    },
+  },
+  {
+    id: 'hhw-cfl-aerosol-treated',
+    name: 'CFL Bulbs, Aerosols, Paints & Treated Wood',
+    code: 'HHW / UNIV',
+    category: 'Hazardous Household Waste',
+    chemicalFormula: 'Hg Vapor · Hydrocarbon Propellants · Solvents · Cu/Cr/As Preservatives',
+    densityRange: '0.50 – 2.60 g/cm³ (stream-dependent)',
+    thermalBehavior: 'Pressurized rupture risk (aerosols) · Toxic volatilization if burned',
+    degradationRange: 'Heavy metals (Hg, As, Cr, Cu, Pb) and synthetic biocides persist indefinitely',
+    recyclingEnergySavings: 'Controlled recovery captures Hg/solvents and salvages steel aerosol shells',
+    recyclabilityTier: 'Hazardous / Controlled Disposal',
+    molecularSummary:
+      'Regulated Household Hazardous & Universal Wastes including mercury-bearing CFL lamps, pressurized paint/solvent aerosols, waste motor/cooking oils, and CCA/ACQ/creosote pressure-treated lumber.',
+    recyclingProcess:
+      'Transport intact to municipal HHW or universal waste drop-off centers (keep CFLs unbroken in sealed sleeves; never puncture pressurized cans, pour oils down drains, or burn/compost treated wood).',
+    environmentalImpact:
+      'Improper disposal releases neurotoxic mercury vapor, groundwater-contaminating hydrocarbon solvents, or arsenic/copper ash and leachate.',
+    contaminationRisks: [
+      'Pressure-treated wood (greenish tint/incising marks) looks like natural lumber yet poisons compost and wood-ash.',
+      'Partially full aerosol cans explode in landfill compactors or scrap metal shredders.',
+    ],
+    comparisonScores: {
+      circularity: 28,
+      energyRetention: 42,
+      marinePersistence: 97,
+      sortingDifficulty: 94,
+    },
+  },
+  {
+    id: 'uncertain-specimen',
+    name: 'Visually Ambiguous & Unmarked Fractions',
+    code: 'UNC / AUDIT',
+    category: 'Other / Uncertain Waste',
+    chemicalFormula: 'Unconfirmed Polymer / Alloy / Composite Matrix',
+    densityRange: 'Requires sink-float or gravimetric test',
+    thermalBehavior: 'Requires DSC/FTIR or embossed identification before thermal handling',
+    degradationRange: 'Unknown until primary composition and coatings are verified',
+    recyclingEnergySavings: 'Preventing contamination preserves value of verified clean bales',
+    recyclabilityTier: 'Specialized Recovery',
+    molecularSummary:
+      'Items lacking embossed resin codes, distinct cellular/crystalline cues, or unobstructed lighting cannot be safely assigned to high-purity recycling or compost streams from pixels alone.',
+    recyclingProcess:
+      'Inspect base/seams for SPI/DIN/WEEE markings, check for metallic foil backing or chemical odors, and keep unmarked ambiguous objects out of clean recycling and home compost bins ("when in doubt, keep it out of recycling/compost").',
+    environmentalImpact:
+      'Misclassifying an unknown laminated or chemical-treated item into clean compost or single-stream recycling ruins whole batches via "wishcycling" contamination.',
+    contaminationRisks: [
+      'Dark pigments, glare, or motion blur obscure plastic resin triangles and hazard labels.',
+      'Unknown coatings (PFAS, PVC, BPA) cannot be confirmed visually.',
+    ],
+    comparisonScores: {
+      circularity: 20,
+      energyRetention: 25,
+      marinePersistence: 65,
+      sortingDifficulty: 96,
     },
   },
 ];

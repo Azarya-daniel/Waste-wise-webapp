@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
+  CANONICAL_RESIN_CODES,
   CONFIDENCE_LEVELS,
   SCANNER_WASTE_CATEGORIES,
   WASTE_NATURES,
@@ -934,12 +935,28 @@ export const WASTE_ANALYSIS_RESPONSE_SCHEMA = {
     objectName: {
       type: Type.STRING,
       description:
-        'Concise, accurate name of the observed object or waste fraction (e.g., "Banana Peel", "Coffee Grounds in Paper Filter", "PET #1 Beverage Bottle", "Dry Autumn Leaves").',
+        'Concise, accurate name of the observed object or waste fraction (e.g., "Banana Peel", "Tetra Pak Aseptic Beverage Carton", "Organic Cotton T-Shirt", "Lithium-Ion Battery Pack", "PET #1 Beverage Bottle").',
     },
     material: {
       type: Type.STRING,
       description:
-        'Specific primary material (e.g. "Plant Cuticle & Lignocellulosic Fruit Tissue", "Calcium Carbonate Biomineral Shell", "Roasted Coffea Arabica/Canephora Grounds", "Polyethylene Terephthalate (PET)").',
+        'Specific primary material (matches primaryMaterial, e.g., "Polyethylene Terephthalate (PET)", "Bleached Kraft Paperboard", "Woven Cotton Textile Fiber", "Lithium-Ion Electrochemical Cell").',
+    },
+    primaryMaterial: {
+      type: Type.STRING,
+      description:
+        'Dominant structural material identified from visual morphology or markings (without inventing unobservable percentages).',
+    },
+    secondaryMaterials: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description:
+        'Distinct secondary layers, coatings, liners, fasteners, or co-mingled materials (e.g., ["Low-Density Polyethylene (LDPE) moisture liner", "Aluminum foil barrier"] for Tetra Pak, or ["Polyester sewing thread", "Textile dye/finish"]). Return [] for mono-material items.',
+    },
+    isComposite: {
+      type: Type.BOOLEAN,
+      description:
+        'True when the object combines multiple bonded or inseparable materials (e.g., plastic-lined cardboard, Tetra Pak, rubber-coated metal, thermal-coated receipt, fiberglass PCB), false for single-material items.',
     },
     wasteCategory: {
       type: Type.STRING,
@@ -948,45 +965,49 @@ export const WASTE_ANALYSIS_RESPONSE_SCHEMA = {
     subCategory: {
       type: Type.STRING,
       description:
-        'Specific waste subcategory or fraction (e.g. "Food Waste · Fruit Peel", "Food Waste · Coffee Grounds", "Garden & Plant Waste · Grass Clippings", "Biodegradable · Untreated Wood", "#1 PET Packaging").',
+        'Specific waste subcategory or fraction (e.g. "Food Waste · Fruit Peel", "Aseptic Laminated Carton", "#7 Bioplastic (PLA)", "Lithium-Ion Battery", "Apparel · Woven Cotton Textile").',
     },
     organicFraction: {
       type: Type.STRING,
       description:
-        'Identified organic/biodegradable fraction if present (e.g. "Fruit peel (cellulosic & pectin food waste)", "Mixed kitchen & garden plant matter"), or "None (Inorganic Material)".',
+        'Identified biological/organic fraction if present (e.g. "Fruit peel (cellulosic & pectin food waste)", "Kraft paperboard cellulose layer (bound to LDPE liner)"), or "None (Inorganic or synthetic material)".',
     },
     wasteNature: {
       type: Type.STRING,
       enum: [...WASTE_NATURES],
       description:
-        '"organic" for biodegradable biological/food/plant/untreated wood materials, "inorganic" for synthetic polymers, metals, glass, rubber, or electronics, "mixed" when organic and synthetic/inorganic materials are combined (e.g., plastic-wrapped food, synthetic tea bags, coated paper), or "uncertain" if ambiguous.',
+        '"organic" ONLY for biodegradable food, plant/garden, or untreated biological matter (plus pure uncoated cellulose paper); "inorganic" for synthetic polymers (including PLA #7), metals, glass, rubber, electronics, batteries/CFLs, and all-inorganic composites; "mixed" when biological/cellulose material is combined with synthetic liners, coatings, dyes, or preservatives; "uncertain" if ambiguous.',
     },
     categoryRationale: {
       type: Type.STRING,
       description:
-        '2 sentences explaining the exact visual cues (texture, cellular structure, fibers, veining, sheen, molding seams, labels) justifying why this item belongs to wasteCategory and ruling out lookalikes.',
+        '2 sentences citing exact visual cues (texture, weave, gloss, layered edges, seams, labels, warning symbols) justifying wasteCategory and ruling out lookalikes.',
     },
     resinCode: {
       type: Type.STRING,
+      enum: [...CANONICAL_RESIN_CODES],
       description:
-        'Resin identification code if plastic and identifiable (e.g. "#1 PET", "#5 PP", "Uncertain Plastic"), or "N/A".',
+        'Canonical plastic resin code ONLY when wasteCategory is "Plastic Waste" ("#1 PET", "#2 HDPE", "#3 PVC", "#4 LDPE", "#5 PP", "#6 PS", "#7 Other", or "Uncertain Plastic" if cues are insufficient). MUST be "N/A" for every non-plastic wasteCategory.',
     },
     confidence: {
       type: Type.STRING,
       enum: [...CONFIDENCE_LEVELS],
+      description:
+        'Must match confidenceScore thresholds: "high" (75-100), "medium" (45-74), or "low" (0-44). Never "high" for "Other / Uncertain Waste".',
     },
     confidenceScore: {
       type: Type.INTEGER,
-      description: 'Estimated visual identification confidence from 0 to 100.',
+      description:
+        'Estimated visual identification confidence from 0 to 100 (75-100 high, 45-74 medium, 0-44 low).',
     },
     summary: {
       type: Type.STRING,
-      description: '2-3 sentence scientific overview of the identified specimen.',
+      description: '2-3 sentence scientific overview distinguishing visually confirmed features from inferred material identity.',
     },
     composition: {
       type: Type.STRING,
       description:
-        'Chemical or biological composition (e.g., cellulose, hemicellulose, pectin, lignin, starch, proteins, CaCO3, monomer/polymer structure, or alloy makeup).',
+        'Chemical or biological composition distinguishing confirmed visual structure from typical formulation (e.g., cellulose, lignin, polymer repeat unit, alloy class, electrolyte/cathode chemistry).',
     },
     physicalChemicalProperties: {
       type: Type.ARRAY,
@@ -999,43 +1020,46 @@ export const WASTE_ANALYSIS_RESPONSE_SCHEMA = {
         required: ['property', 'value'],
       },
       description:
-        '4 to 5 concise scientific properties such as Moisture Content, C:N Ratio, Density, Thermal Behavior, pH/Tannins, or Chemical Resistance.',
+        '4 to 5 concise scientific properties such as Density, Thermal Behavior (Tg/Tm), Moisture/C:N Ratio, Chemical Resistance, or Hazard Class.',
     },
     environmentalConsequences: {
       type: Type.STRING,
       description:
-        'Established ecological risks: anaerobic methane (CH4) and leachate in landfills for organics, or microplastic shedding, heavy metal leaching, and energy loss for non-organics.',
+        'Established ecological risks: anaerobic CH4 and leachate for organics; microplastic fragmentation for polymers; heavy-metal/BPA/preservative leaching or thermal-runaway fire risk for hazardous/composite items.',
     },
     biodegradability: {
       type: Type.STRING,
       description:
-        'Scientifically established degradation behavior, microbial/fungal breakdown pathways, and realistic decay timescales under aerobic composting vs. landfill/ambient conditions.',
+        'Scientifically established breakdown pathways and realistic timescales. Explicitly distinguish marketing "biodegradable" claims from industrial (>58 °C) vs. home compostability.',
     },
     compostingSuitability: {
       type: Type.STRING,
       description:
-        'Clear composting recommendation: home aerobic compost suitability (green nitrogen-rich vs brown carbon-rich), municipal/industrial composting or Bokashi requirements (e.g., cooked/oily food, citrus acidity moderation, synthetic tea bag mesh warning), or "Not compostable" for inorganic items.',
+        'Evidence-based composting verdict: home aerobic suitability (C:N role) for clean food/plant organics, industrial-only caution for PLA (#7), and explicit DO NOT COMPOST warnings for textiles, thermal paper, treated wood, plastics, composites, and hazardous items.',
     },
     recyclingOrReuseOptions: {
       type: Type.ARRAY,
       items: { type: Type.STRING },
       description:
-        '3 to 4 practical, scientifically grounded composting, anaerobic digestion, soil amendment, recovery, recycling, or reuse pathways.',
+        '3 to 4 practical, scientifically grounded recovery, recycling, hazardous drop-off, composting, or reuse pathways.',
     },
     recommendedAction: {
       type: Type.STRING,
       description:
-        'Step-by-step recommended handling, separation, composting, or disposal action tailored to this exact item.',
+        'Step-by-step safe handling, separation, drop-off, or disposal action tailored to this exact item without inventing local facility names.',
     },
     uncertaintyNotes: {
       type: Type.STRING,
       description:
-        'Clear explanation of visual ambiguities, potential hidden contaminants (plastic stickers on peels, synthetic tea bag mesh, cooking oil, coatings), or verification steps.',
+        'Clear disclosure of visual ambiguities, unconfirmed additives/blends/coatings, or verification checks (e.g., checking embossed SPI resin triangle or garment fiber tag).',
     },
   },
   required: [
     'objectName',
     'material',
+    'primaryMaterial',
+    'secondaryMaterials',
+    'isComposite',
     'wasteCategory',
     'subCategory',
     'organicFraction',
@@ -1357,34 +1381,35 @@ export async function analyzeWasteImageRequest(
                         },
                       },
                       {
-                        text: `Analyze this photograph of any waste item, organic fraction, or material specimen as an environmental material scientist.${contextNote}
-Provide a rigorous, scientifically accurate classification across the full waste taxonomy (do NOT restrict to a small set of sample specimens).
+                        text: `Analyze this photograph of any waste item, organic fraction, composite packaging, textile, elastomer, or hazardous household item as an environmental material scientist.${contextNote}
+Provide a rigorous, scientifically accurate classification across all 11 WasteWise taxonomy categories.
 
-Classification & Inspection Protocol:
-1. Identify the visible object(s) accurately from morphology, surface texture, cellular/fibrous structure, moisture sheen, veining, seams, or labels.
-2. Determine wasteNature ("organic", "inorganic", "mixed", or "uncertain") and assign the best matching wasteCategory:
-   - Organic / Biodegradable Waste:
-     * Food waste: fruit peels & leftovers (banana peels, orange/citrus peels, apple cores), vegetable scraps, potato peels, leftover cooked food, bread & rice leftovers, coffee grounds (with or without unbleached paper filter), loose tea leaves or paper tea bags, eggshells.
-     * Garden & plant waste: dry leaves, fresh leaves, grass clippings, cut flowers, small twigs/plant branches, weeds, garden trimmings.
-     * Other biodegradable materials: untreated/unpainted wood scraps, sawdust, natural plant fibers (cotton twine, jute, coconut husk).
-   - Paper and Cardboard: corrugated cardboard, office paper, kraft bags, paper cartons (note if plastic-coated or food-soiled).
-   - Plastic Waste: rigid/flexible synthetic polymers (#1 PET, #2 HDPE, #3 PVC, #4 LDPE, #5 PP, #6 PS, #7 Other) ONLY when visual evidence supports a specific resin code; otherwise use resinCode "Uncertain Plastic".
-   - Glass Waste, Metal Waste, Electronic Waste, Textile Waste, Hazardous Household Waste, Rubber Waste.
-   - Mixed / Composite Waste: items combining organic and synthetic/inorganic materials (e.g., food scraps inside plastic packaging, foil-lined wrappers, synthetic polymer mesh tea bags, coated coffee cups, contaminated mixtures).
-   - Other / Uncertain Waste: items whose primary material cannot be reliably inferred.
-3. CRITICAL DISTINCTION — Do NOT assume every brown or green object is organic:
-   - Check surface gloss, molded edges, uniform thickness, synthetic weave, printed inks, or metallic reflection before calling a brown or green object organic (e.g., brown cardboard is "Paper and Cardboard", green PET bottles are "Plastic Waste", artificial turf/foliage is "Plastic Waste", stained/treated lumber may be "Mixed / Composite Waste" or "Hazardous Household Waste").
-   - Explain the visual evidence in categoryRationale.
-4. For organic/biodegradable items, populate subCategory, organicFraction, realistic biodegradation timescales, environmentalConsequences (such as anaerobic CH4 landfill emissions vs aerobic nutrient cycling), compostingSuitability (home aerobic compost C:N role vs municipal organics/Bokashi caution for cooked, oily, dairy, or meat-containing leftovers), and practical disposal/composting steps.
-5. For ambiguous visuals (hidden plastic mesh tea bags, fruit stickers, coated liners, dark/blurry pixels, unknown treatments on wood), set confidence to "medium" or "low" and explain exact limitations in uncertaintyNotes.
-6. Never invent local municipal facility addresses or unverified numerical claims.${retryInstruction}`,
+Classification & Scientific Rules:
+1. Visual vs. Confirmed Evidence:
+   - Distinguish directly visible morphological cues (texture, weave, sheen, layered cross-section, molding seams, embossed codes, warning labels) from unconfirmed chemical claims.
+   - Never fabricate exact blend percentages, polymer grades, or alloy formulations when they cannot be observed directly.
+   - Populate primaryMaterial (dominant material), secondaryMaterials (distinct liners, coatings, foils, threads, or attachments; [] if mono-material), and isComposite (true for bonded multi-material items).
+2. Strict Category & Edge-Case Accuracy:
+   - Organic / Biodegradable Waste: food scraps, peels, coffee grounds, unbleached paper filters, loose tea/paper tea bags, leaves, grass, weeds, untreated/unpainted wood scraps.
+   - Textile Waste: ALL woven/knitted fabrics and garments, INCLUDING organic cotton clothing/T-shirts/denim/towels. Never classify finished cotton garments as "Organic / Biodegradable Waste" — textile dyes, optical brighteners, finishes, and synthetic sewing threads make garments Textile Waste (wasteNature "mixed" for cotton/blends, "inorganic" for pure synthetics).
+   - Mixed / Composite Waste (isComposite: true): plastic-lined cardboard, PE-coated paper coffee cups, Tetra Pak / aseptic laminated cartons (paperboard + LDPE + aluminum foil), rubber-coated metal parts (wasteNature "inorganic" if both layers are inorganic), foil-lined chip bags, synthetic polymer tea bags, blister packs, and thermal receipts (BPA/BPS chemical-coated paper — warn NOT to recycle with paper or compost).
+   - Plastic Waste: synthetic polymers #1 PET, #2 HDPE, #3 PVC, #4 LDPE, #5 PP, #6 PS, #7 Other (including PLA / CPLA bioplastics). Assign resinCode ONLY for "Plastic Waste" using canonical codes ("#1 PET", "#2 HDPE", "#3 PVC", "#4 LDPE", "#5 PP", "#6 PS", "#7 Other", or "Uncertain Plastic" when visual evidence is insufficient). Set resinCode to "N/A" for ALL non-plastic categories.
+   - Bioplastics & "Biodegradable" Claims: Classify PLA/bioplastic cups or utensils as "Plastic Waste" (resinCode "#7 Other", wasteNature "inorganic"). NEVER equate "biodegradable" marketing with home compostable — explain that PLA requires industrial thermophilic composting (>58 °C, ASTM D6400/EN 13432) and contaminates PET #1 recycling.
+   - Hazardous Household Waste: lithium-ion & household batteries (thermal-runaway fire hazard & heavy metals — NEVER classify as "Other / Uncertain Waste" or trash), CFL mercury bulbs (universal waste), pressurized aerosol cans (especially partially full or containing paints/solvents), paints, waste motor/cooking oil, solvents, pesticides, and preservative/pressure-treated wood (CCA/ACQ/creosote — NEVER recommend composting or burning).
+   - Electronic Waste: circuit boards, phones, laptops, chargers, appliances (note internal battery removal precautions).
+   - Paper and Cardboard, Glass Waste, Metal Waste, Rubber Waste: classify cleanly; never assume brown/green items are organic without checking gloss, print, or synthetic structure.
+   - Other / Uncertain Waste: use when visual evidence cannot reliably identify the material; set wasteNature to "uncertain", confidence to "low" (confidenceScore <= 44), and explain verification steps in uncertaintyNotes.
+3. Consistency Invariants:
+   - confidence ("high": 75-100, "medium": 45-74, "low": 0-44) MUST match confidenceScore.
+   - Never recommend home composting for plastics (including PLA), textiles, thermal paper, treated wood, composites, or hazardous items.
+   - Never invent local municipal facility addresses or unverified statistics.${retryInstruction}`,
                       },
                     ],
                   },
                   config: {
                     abortSignal,
                     systemInstruction:
-                      'You are WasteWise Material Intelligence, an environmental chemistry, biodegradation, and waste engineering analyzer. Classify both organic/biodegradable waste and inorganic/composite materials accurately. Return only valid JSON matching the provided schema.',
+                      'You are WasteWise Material Intelligence, an environmental chemistry, polymer engineering, and hazardous-waste taxonomy analyzer. Classify organic, synthetic, composite, textile, rubber, electronic, and hazardous household materials with strict scientific rigor and honest uncertainty disclosure. Return only valid JSON matching the provided schema.',
                     thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                     responseMimeType: 'application/json',
                     responseSchema: WASTE_ANALYSIS_RESPONSE_SCHEMA,

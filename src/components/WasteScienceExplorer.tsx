@@ -1,15 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { MATERIAL_ENCYCLOPEDIA, MaterialScienceEntry } from '../lib/wastewiseData';
+import { SCANNER_WASTE_CATEGORIES } from '../lib/wasteAnalysisSchema';
 import type { WasteCategory } from '../types';
 
 const CATEGORIES: ('All' | WasteCategory)[] = [
   'All',
-  'Plastic Polymer',
-  'Metal',
-  'Glass',
-  'Paper & Cardboard',
-  'Electronic Waste',
-  'Organic',
+  ...SCANNER_WASTE_CATEGORIES,
 ];
 
 function SpiderRadarChart({
@@ -130,7 +126,8 @@ export const WasteScienceExplorer: React.FC = () => {
 
   const compareMaterial =
     MATERIAL_ENCYCLOPEDIA.find((m) => m.id === compareId) ||
-    MATERIAL_ENCYCLOPEDIA[4];
+    MATERIAL_ENCYCLOPEDIA.find((m) => m.id === 'alu-metal') ||
+    MATERIAL_ENCYCLOPEDIA[0];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
@@ -143,13 +140,14 @@ export const WasteScienceExplorer: React.FC = () => {
         </h1>
         <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Investigate molecular structures, thermal melting transitions,
-          degradation kinetics, and industrial recovery workflows across plastic
-          polymers, metals, glass, cellulose fibers, organics, and e-waste.
+          degradation kinetics, and industrial recovery workflows across all 11
+          WasteWise material categories—including polymers #1–#7, bioplastics,
+          textiles, elastomers, composites, and household hazardous streams.
         </p>
       </div>
 
       {/* Category Filter Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#0B192C] dark:border dark:border-[#1E3252] rounded-lg overflow-x-auto mb-8 w-fit max-w-full">
+      <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-[#0B192C] dark:border dark:border-[#1E3252] rounded-lg mb-8 w-full">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}

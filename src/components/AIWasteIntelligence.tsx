@@ -508,12 +508,32 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     setSavingScan(true);
     setSaveError(null);
 
-    const boundedProps = analysis.physicalChemicalProperties
-      .slice(0, 10)
+    const baseProps = analysis.physicalChemicalProperties
+      .filter(
+        (item) =>
+          item.property !== 'Secondary Materials' &&
+          item.property !== 'Composite Structure'
+      )
+      .slice(0, analysis.isComposite || analysis.secondaryMaterials.length > 0 ? 8 : 10)
       .map((item) => ({
         property: item.property.slice(0, 100),
         value: item.value.slice(0, 200),
       }));
+
+    if (analysis.secondaryMaterials.length > 0 && baseProps.length < 10) {
+      baseProps.push({
+        property: 'Secondary Materials',
+        value: analysis.secondaryMaterials.join('; ').slice(0, 200),
+      });
+    }
+    if (analysis.isComposite && baseProps.length < 10) {
+      baseProps.push({
+        property: 'Composite Structure',
+        value: 'Multi-material or layered assembly',
+      });
+    }
+
+    const boundedProps = baseProps.slice(0, 10);
     const boundedOptions = analysis.recyclingOrReuseOptions
       .slice(0, 10)
       .map((opt) => opt.slice(0, 300));
@@ -522,7 +542,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       const ref = await addDoc(collection(db, 'scans'), {
         uid: user.uid,
         objectName: analysis.objectName.slice(0, 140),
-        material: analysis.material.slice(0, 140),
+        material: (analysis.primaryMaterial || analysis.material).slice(0, 140),
         wasteCategory: analysis.wasteCategory,
         subCategory: analysis.subCategory.slice(0, 160),
         organicFraction: analysis.organicFraction.slice(0, 300),
@@ -582,9 +602,33 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
     setError(null);
     setSaveError(null);
     setSavedScanId(rec.id);
+
+    const savedProps = rec.physicalChemicalProperties ?? [];
+    const secondaryProp = savedProps.find(
+      (p) => p.property === 'Secondary Materials'
+    );
+    const compositeProp = savedProps.find(
+      (p) => p.property === 'Composite Structure'
+    );
+    const reconstructedSecondary =
+      rec.secondaryMaterials ??
+      (secondaryProp
+        ? secondaryProp.value
+            .split(';')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []);
+    const reconstructedComposite =
+      typeof rec.isComposite === 'boolean'
+        ? rec.isComposite
+        : Boolean(compositeProp) || reconstructedSecondary.length > 0;
+
     const normalized = validateAndNormalizeWasteAnalysis({
       objectName: rec.objectName,
       material: rec.material,
+      primaryMaterial: rec.primaryMaterial ?? rec.material,
+      secondaryMaterials: reconstructedSecondary,
+      isComposite: reconstructedComposite,
       wasteCategory: rec.wasteCategory,
       subCategory: rec.subCategory,
       organicFraction: rec.organicFraction,
@@ -596,13 +640,17 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
         typeof rec.confidenceScore === 'number'
           ? rec.confidenceScore
           : rec.confidence === 'high'
-          ? 90
+          ? 85
           : rec.confidence === 'medium'
-          ? 68
-          : 42,
+          ? 60
+          : 35,
       summary: rec.summary,
       composition: rec.composition,
-      physicalChemicalProperties: rec.physicalChemicalProperties ?? [],
+      physicalChemicalProperties: savedProps.filter(
+        (p) =>
+          p.property !== 'Secondary Materials' &&
+          p.property !== 'Composite Structure'
+      ),
       environmentalConsequences: rec.environmentalConsequences,
       biodegradability: rec.biodegradability,
       compostingSuitability: rec.compostingSuitability,
@@ -1046,17 +1094,32 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                     </h2>
                     <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
                       Primary Material:{' '}
-                      <strong className="text-[#0B192C] dark:text-white">{analysis.material}</strong>
+                      <strong className="text-[#0B192C] dark:text-white">
+                        {analysis.primaryMaterial || analysis.material}
+                      </strong>
                     </p>
+                    {analysis.secondaryMaterials.length > 0 && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Secondary Layers / Components:{' '}
+                        <span className="font-medium text-slate-700 dark:text-slate-200">
+                          {analysis.secondaryMaterials.join(', ')}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    {(analysis.wasteNature === 'organic' ||
-                      analysis.wasteCategory ===
-                        'Organic / Biodegradable Waste') && (
+                    {analysis.wasteCategory ===
+                      'Organic / Biodegradable Waste' && (
                       <span className="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border bg-emerald-50 dark:bg-emerald-500/20 border-emerald-300 dark:border-emerald-400/60 text-emerald-800 dark:text-emerald-200">
                         <Leaf className="w-3.5 h-3.5" />
                         Organic / Biodegradable
+                      </span>
+                    )}
+
+                    {analysis.isComposite && (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-md border bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-500/50 text-amber-800 dark:text-amber-200">
+                        Composite Assembly
                       </span>
                     )}
 
@@ -1094,28 +1157,30 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 </div>
 
                 <div className="p-6 space-y-6">
-                  {(analysis.wasteNature === 'organic' ||
-                    analysis.wasteCategory === 'Organic / Biodegradable Waste' ||
-                    analysis.wasteNature === 'mixed') && (
+                  {(analysis.wasteCategory === 'Organic / Biodegradable Waste' ||
+                    analysis.wasteNature === 'mixed' ||
+                    analysis.isComposite) && (
                     <div
                       className={`p-4 rounded-lg border flex items-start gap-3 ${
-                        analysis.wasteNature === 'mixed'
-                          ? 'bg-amber-50/70 dark:bg-amber-950/45 border-amber-200 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
-                          : 'bg-emerald-50/80 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                        analysis.wasteCategory === 'Organic / Biodegradable Waste'
+                          ? 'bg-emerald-50/80 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                          : 'bg-amber-50/70 dark:bg-amber-950/45 border-amber-200 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
                       }`}
                     >
                       <Sprout
                         className={`w-5 h-5 shrink-0 mt-0.5 ${
-                          analysis.wasteNature === 'mixed'
-                            ? 'text-amber-700 dark:text-amber-300'
-                            : 'text-emerald-700 dark:text-emerald-300'
+                          analysis.wasteCategory === 'Organic / Biodegradable Waste'
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : 'text-amber-700 dark:text-amber-300'
                         }`}
                       />
                       <div className="text-xs sm:text-sm space-y-1">
                         <p className="font-semibold">
-                          {analysis.wasteNature === 'mixed'
-                            ? 'Mixed Waste Stream Detected (Organic + Non-Organic)'
-                            : `Organic / Biodegradable Stream · ${analysis.subCategory}`}
+                          {analysis.wasteCategory === 'Organic / Biodegradable Waste'
+                            ? `Organic / Biodegradable Stream · ${analysis.subCategory}`
+                            : analysis.wasteNature === 'mixed'
+                            ? 'Mixed Waste Stream Detected (Biological + Synthetic/Treated)'
+                            : 'Composite Multi-Material Assembly Detected'}
                         </p>
                         <p className="leading-relaxed opacity-90">
                           <strong>Fraction:</strong> {analysis.organicFraction}
@@ -1275,8 +1340,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                 {/* Starter questions */}
                 {chatHistory.length === 0 && (
                   <div className="flex flex-wrap gap-2 mb-4">
-                    {(analysis.wasteNature === 'organic' ||
-                    analysis.wasteCategory === 'Organic / Biodegradable Waste'
+                    {(analysis.wasteCategory === 'Organic / Biodegradable Waste'
                       ? [
                           'Should this go into home compost, Bokashi, or municipal green bin?',
                           'What is the C:N balance and methane risk if landfilled?',

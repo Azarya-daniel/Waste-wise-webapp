@@ -1,4 +1,5 @@
 import type {
+  CanonicalResinCode,
   ConfidenceLevel,
   LegacyWasteCategory,
   MaterialPropertyItem,
@@ -9,6 +10,7 @@ import type {
 } from './lib/wasteAnalysisSchema.ts';
 
 export type {
+  CanonicalResinCode,
   ConfidenceLevel,
   LegacyWasteCategory,
   MaterialPropertyItem,
@@ -34,6 +36,9 @@ export interface SavedScanRecord {
   uid: string;
   objectName: string;
   material: string;
+  primaryMaterial?: string;
+  secondaryMaterials?: string[];
+  isComposite?: boolean;
   wasteCategory: WasteCategory;
   subCategory?: string;
   organicFraction?: string;
