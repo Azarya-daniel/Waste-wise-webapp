@@ -8,10 +8,12 @@ import type { WasteReportRecord } from '../types';
 
 interface GlobalObservatoryProps {
   communityReports: WasteReportRecord[];
+  embedded?: boolean;
 }
 
 export const GlobalObservatory: React.FC<GlobalObservatoryProps> = ({
   communityReports,
+  embedded = false,
 }) => {
   const [scenarioRecoveryPct, setScenarioRecoveryPct] = useState<number>(38);
 
@@ -45,14 +47,20 @@ export const GlobalObservatory: React.FC<GlobalObservatoryProps> = ({
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-10">
+    <div className={embedded ? 'space-y-10' : 'max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-10'}>
       <div className="max-w-3xl">
         <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
-          Module 07 · Provenance-Labeled Environmental Data Dashboard
+          Supporting View · Provenance-Labeled Environmental Data Dashboard
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
-          Global Waste Observatory
-        </h1>
+        {embedded ? (
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
+            Global Waste Observatory
+          </h2>
+        ) : (
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
+            Global Waste Observatory
+          </h1>
+        )}
         <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Compare verified World Bank &amp; UNEP municipal waste baselines, live
           user-submitted WasteWatch field reports, and clearly marked

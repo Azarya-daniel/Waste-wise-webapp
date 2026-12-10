@@ -23,6 +23,7 @@ interface ScanArchiveViewProps {
   loading: boolean;
   onOpenInScanner: (scan: SavedScanRecord) => void;
   onStartNewScan: () => void;
+  embedded?: boolean;
 }
 
 export const ScanArchiveView: React.FC<ScanArchiveViewProps> = ({
@@ -30,6 +31,7 @@ export const ScanArchiveView: React.FC<ScanArchiveViewProps> = ({
   loading,
   onOpenInScanner,
   onStartNewScan,
+  embedded = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -107,16 +109,22 @@ export const ScanArchiveView: React.FC<ScanArchiveViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className={embedded ? 'space-y-6' : 'max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6'}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-1.5">
             Personal Specimen Repository
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
-            Saved Scan Archive
-          </h1>
+          {embedded ? (
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
+              Saved Scan Archive
+            </h2>
+          ) : (
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
+              Saved Scan Archive
+            </h1>
+          )}
           <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
             Search, filter, and reopen any material analysis saved to your
             account. Open any record in the Scanner to inspect full chemical

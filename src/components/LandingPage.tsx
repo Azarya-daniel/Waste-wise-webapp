@@ -4,16 +4,14 @@ import {
   ArrowRight,
   ScanLine,
   FlaskConical,
-  BarChart3,
-  RefreshCw,
   MapPin,
   Microscope,
-  Globe2,
   Award,
   ShieldCheck,
   Sparkles,
   LayoutDashboard,
 } from 'lucide-react';
+import { CleanwiseMark } from './CleanwiseLogo';
 import type { WasteSection } from '../types';
 
 interface LandingPageProps {
@@ -54,93 +52,63 @@ interface FeatureCardSpec {
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
-  targetSection?: WasteSection;
-  opensWiseAi?: boolean;
-  featured?: boolean;
+  targetSection: WasteSection;
 }
 
 const PLATFORM_FEATURES: FeatureCardSpec[] = [
   {
-    id: 'ai-scanner',
+    id: 'dashboard',
     num: '01',
+    title: 'Dashboard',
+    description:
+      'Track saved specimen scans, 11-category composition purity, EcoPoints and level progress, WasteWatch activity, and transparent EPA WARM v16 impact calculations in one central workspace.',
+    icon: LayoutDashboard,
+    targetSection: 'dashboard',
+  },
+  {
+    id: 'ai-scanner',
+    num: '02',
     title: 'AI Waste Scanner',
     description:
       'Upload or capture any discarded item. Gemini AI classifies across 11 organic and inorganic categories, detects SPI resin codes (#1–#7) and composite coatings, and discloses visual uncertainty bounds.',
     icon: ScanLine,
     targetSection: 'intelligence',
-    featured: true,
-  },
-  {
-    id: 'wise-ai',
-    num: '02',
-    title: 'Wise AI Science Companion',
-    description:
-      'Ask environmental engineering, wastewater, composting C:N balance, or polymer chemistry questions with Foundational, Academic, and Technical depth modes and saved conversation threads.',
-    icon: Sparkles,
-    opensWiseAi: true,
-  },
-  {
-    id: 'explorer',
-    num: '03',
-    title: 'Waste Science Explorer',
-    description:
-      'Compare polymer resins (#1–#7), metals, glass cullet, cellulose fibers, organics, hazardous households items, and e-waste across density, thermal behavior, and degradation kinetics.',
-    icon: FlaskConical,
-    targetSection: 'explorer',
-  },
-  {
-    id: 'wastewatch',
-    num: '04',
-    title: 'WasteWatch Community',
-    description:
-      'Document neighborhood waste accumulation and illegal dumping on an interactive Google Map with geotagged coordinates, severity triage, verified photos, and cleanup status tracking.',
-    icon: MapPin,
-    targetSection: 'wastewatch',
-  },
-  {
-    id: 'research',
-    num: '05',
-    title: 'Environmental Research Lab',
-    description:
-      'Design gravimetric school or community waste audits, record hypotheses and sorted mass fractions, inspect mass-balance distributions, and generate AI peer-review feedback.',
-    icon: Microscope,
-    targetSection: 'research',
   },
   {
     id: 'ecochallenge',
-    num: '06',
+    num: '03',
     title: 'EcoChallenge',
     description:
-      'Commit to scientifically grounded source-reduction and zero-contamination habits, earn verified EcoPoints, and unlock environmental achievement badges.',
+      'Commit to scientifically grounded source-reduction and zero-contamination habits, earn verified EcoPoints, follow XP level progression, and unlock achievement badges.',
     icon: Award,
     targetSection: 'ecochallenge',
   },
   {
-    id: 'impact',
-    num: '07',
-    title: 'Environmental Impact Intelligence',
+    id: 'wastewatch',
+    num: '04',
+    title: 'WasteWatch',
     description:
-      'Model carbon dioxide equivalent, embodied energy, water savings, and landfill volume using transparent US EPA WARM v16 and IPCC 2019 disposal factors.',
-    icon: BarChart3,
-    targetSection: 'impact',
+      'Document neighborhood waste accumulation and illegal dumping on an interactive OpenStreetMap with geotagged coordinates, severity triage, verified photos, and cleanup status tracking.',
+    icon: MapPin,
+    targetSection: 'wastewatch',
   },
   {
-    id: 'simulator',
-    num: '08',
-    title: 'Waste Transformation Simulator',
+    id: 'explorer',
+    num: '05',
+    title: 'Waste Science Explorer',
     description:
-      'Step through physical, thermal, and biological transformations across sorting lines, cullet furnaces, pulpers, and windrow composters—labeled explicitly as educational process models.',
-    icon: RefreshCw,
-    targetSection: 'simulator',
+      'Compare polymer resins (#1–#7), metals, glass, e-waste, and degradation kinetics alongside the interactive Waste Transformation Simulator and Global Observatory datasets.',
+    icon: FlaskConical,
+    targetSection: 'explorer',
   },
   {
-    id: 'observatory',
-    num: '09',
-    title: 'Global Waste Observatory',
+    id: 'research',
+    num: '06',
+    title: 'Research Lab',
     description:
-      'Examine verified World Bank What a Waste 2.0 and UNEP global municipal waste baselines alongside live user-submitted WasteWatch field observations.',
-    icon: Globe2,
-    targetSection: 'observatory',
+      'Design gravimetric school or community waste audits, record hypotheses and sorted mass fractions, inspect mass-balance distributions, and generate AI peer-review feedback.',
+    icon: Microscope,
+    targetSection: 'research',
   },
 ];
 
@@ -186,7 +154,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="bg-emerald-50/90 dark:bg-emerald-950/60 border-b border-emerald-200 dark:border-emerald-500/30 px-4 py-2.5">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className="text-emerald-900 dark:text-emerald-200 font-medium">
-              Viewing WasteWise Public Overview as {user.displayName || user.email}.
+              Viewing CLEANWISE Public Overview as {user.displayName || user.email}.
             </span>
             <button
               type="button"
@@ -209,17 +177,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="lg:col-span-6 flex flex-col justify-between">
               <div>
                 <p className="text-xs font-mono tracking-wider uppercase text-emerald-700 dark:text-emerald-300 mb-4">
-                  AI-Powered Environmental Intelligence &amp; Waste Management
+                  CLEANWISE · Smarter Thinking. Cleaner Living.
                 </p>
                 <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-bold leading-[1.08] tracking-tight text-[#0B192C] dark:text-white [text-wrap:balance]">
                   Decipher the material science behind every piece of waste.
                 </h1>
                 <p className="mt-6 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                  Humanity generates over two billion tonnes of municipal waste
-                  each year, yet most discarded materials remain misclassified
-                  or misunderstood. WasteWise unites Gemini multimodal vision,
-                  polymer chemistry, lifecycle analytics, and citizen science in
-                  one scientific platform.
+                  CLEANWISE is an environmental science, technology, research,
+                  and innovation ecosystem uniting Gemini multimodal vision,
+                  polymer chemistry, lifecycle analytics, and citizen science so
+                  communities turn environmental challenges into measurable action.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -352,8 +319,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Core Platform Capabilities & Architecture */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-6">
+      {/* CLEANWISE Vision, Mission & Architecture */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-6 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-[#07111F] text-white border border-[#1E3252] rounded-xl p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-wider text-emerald-400">
+                Our Vision
+              </p>
+              <p className="mt-3 font-display text-xl sm:text-2xl font-semibold leading-snug text-white [text-wrap:balance]">
+                To inspire a generation to transform environmental challenges
+                into scientific discoveries and sustainable solutions for a
+                better planet.
+              </p>
+            </div>
+            <p className="mt-5 text-xs font-mono text-emerald-300/90">
+              CLEANWISE · Smarter Thinking. Cleaner Living.
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                Our Mission
+              </p>
+              <p className="mt-3 font-display text-xl sm:text-2xl font-semibold leading-snug text-[#0B192C] dark:text-white [text-wrap:balance]">
+                To make environmental science accessible, encourage responsible
+                environmental action, and empower communities through
+                technology, research, education, and innovation.
+              </p>
+            </div>
+            <p className="mt-5 text-xs text-slate-500 dark:text-slate-400">
+              Six focused core features · Global CLEANWISE AI science companion
+            </p>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {CAPABILITY_PILLARS.map((pillar) => (
             <div
@@ -538,10 +539,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-              Integrated Ecosystem
+              Six Core Features
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white [text-wrap:balance]">
-              Environmental diagnostics, material chemistry, and field research in one workspace
+              Environmental diagnostics, material chemistry, and field research in one focused workspace
             </h2>
           </div>
 
@@ -552,53 +553,62 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   key={mod.id}
                   type="button"
-                  onClick={() => {
-                    if (mod.opensWiseAi) {
-                      onOpenWiseAi();
-                    } else if (mod.targetSection) {
-                      onNavigate(mod.targetSection);
-                    }
-                  }}
-                  className={`text-left p-6 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between ${
-                    mod.featured
-                      ? 'md:col-span-2 bg-emerald-50/70 text-[#0B192C] border-emerald-300 hover:border-emerald-500 dark:bg-[#0B192C] dark:text-white dark:border-emerald-500/45 dark:hover:border-emerald-400'
-                      : 'bg-[#F8FAFC] dark:bg-[#0B192C] text-[#0B192C] dark:text-white border-slate-200 dark:border-[#1E3252] hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-white dark:hover:bg-[#0F2138]'
-                  }`}
+                  onClick={() => onNavigate(mod.targetSection)}
+                  className="text-left p-6 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between bg-[#F8FAFC] dark:bg-[#0B192C] text-[#0B192C] dark:text-white border-slate-200 dark:border-[#1E3252] hover:border-emerald-600 dark:hover:border-emerald-400 hover:bg-white dark:hover:bg-[#0F2138]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-4">
                       <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                        Feature {mod.num}
+                        Core Feature {mod.num}
                       </span>
-                      <Icon
-                        className={`w-5 h-5 ${
-                          mod.featured
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      />
+                      <Icon className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                     </div>
                     <h3 className="font-display text-xl font-semibold">
                       {mod.title}
                     </h3>
-                    <p
-                      className={`mt-2.5 text-sm leading-relaxed ${
-                        mod.featured
-                          ? 'text-slate-700 dark:text-slate-300'
-                          : 'text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
+                    <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       {mod.description}
                     </p>
                   </div>
 
                   <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    {mod.opensWiseAi ? 'Launch Wise AI' : 'Explore feature'}
+                    Open {mod.title}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 </button>
               );
             })}
+          </div>
+
+          {/* Supporting Assistant Bar (Non-Core Companion) */}
+          <div className="mt-8 p-5 sm:p-6 rounded-xl bg-slate-50 dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 max-w-2xl">
+              <div className="w-10 h-10 rounded-xl bg-[#07111F] border border-emerald-500/35 flex items-center justify-center shrink-0 mt-0.5">
+                <CleanwiseMark variant="badge" className="w-8 h-8" />
+              </div>
+              <div>
+                <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  Global Supporting Assistant
+                </p>
+                <h3 className="font-display text-base font-semibold text-[#0B192C] dark:text-white mt-0.5">
+                  CLEANWISE AI Science Companion
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                  Real-time streaming companion available across the platform for
+                  polymer chemistry, wastewater treatment, composting C:N balance,
+                  and contamination questions in Foundational, Academic, and
+                  Technical depth modes.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenWiseAi}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-[#0F2138] hover:border-emerald-600 dark:hover:border-emerald-400 border border-slate-200 dark:border-[#243B5E] text-[#0B192C] dark:text-slate-100 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300" />
+              Ask CLEANWISE AI
+            </button>
           </div>
         </div>
       </section>
@@ -616,7 +626,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h2>
             <p className="mt-3 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
               Visual inspection alone cannot confirm hidden chemical additives,
-              laminated barriers, or local MRF acceptance rules. WasteWise
+              laminated barriers, or local MRF acceptance rules. CLEANWISE
               explicitly surfaces confidence levels and diagnostic limitations
               on every scan, separates verified World Bank and EPA WARM v16
               datasets from educational simulations, and preserves user-submitted

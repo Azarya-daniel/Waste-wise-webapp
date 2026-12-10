@@ -10,7 +10,12 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { postApiJson } from './apiClient';
+import {
+  ApiRequestError,
+  postApiJson,
+  postApiSse,
+  recordEndpointCooldownFromResponse,
+} from './apiClient';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
   WiseAiApiResponse,
@@ -62,6 +67,45 @@ function toTimestampMillis(value: unknown, fallbackMs = 0): number {
   return fallbackMs;
 }
 
+export interface StreamCleanwiseAiPromptInput extends SendWiseAiPromptInput {
+  onMeta?: (meta: { depth: WiseAiDepth; model: string }) => void;
+  onDelta?: (deltaText: string, accumulatedText: string) => void;
+}
+
+export interface ParsedSseEvent {
+  event: string;
+  data: unknown;
+}
+
+export function parseSseEventBlock(rawBlock: string): ParsedSseEvent | null {
+  const lines = rawBlock.split(/\r?\n/);
+  let eventName = 'message';
+  const dataLines: string[] = [];
+
+  for (const line of lines) {
+    if (!line || line.startsWith(':')) continue;
+    if (line.startsWith('event:')) {
+      eventName = line.slice(6).trim() || 'message';
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trimStart());
+    }
+  }
+
+  if (dataLines.length === 0) return null;
+  const rawData = dataLines.join('\n');
+  try {
+    return {
+      event: eventName,
+      data: JSON.parse(rawData),
+    };
+  } catch {
+    return {
+      event: eventName,
+      data: rawData,
+    };
+  }
+}
+
 export async function sendWiseAiPrompt(
   input: SendWiseAiPromptInput
 ): Promise<WiseAiApiResponse> {
@@ -75,12 +119,186 @@ export async function sendWiseAiPrompt(
         ? { conversationTitle: input.conversationTitle.slice(0, 120) }
         : {}),
     },
-    'Wise AI conversation',
+    'CLEANWISE AI conversation',
     {
       signal: input.signal,
       timeoutMs: 35_000,
       requireAuth: true,
     }
+  );
+}
+
+export async function streamCleanwiseAiPrompt(
+  input: StreamCleanwiseAiPromptInput
+): Promise<WiseAiApiResponse> {
+  const connection = await postApiSse<WiseAiApiResponse>(
+    '/api/wise-ai',
+    {
+      stream: true,
+      message: input.message,
+      history: input.history.slice(-20),
+      depth: input.depth,
+      ...(input.conversationTitle
+        ? { conversationTitle: input.conversationTitle.slice(0, 120) }
+        : {}),
+    },
+    'CLEANWISE AI conversation',
+    {
+      signal: input.signal,
+      timeoutMs: 35_000,
+      requireAuth: true,
+    }
+  );
+
+  if (connection.kind === 'json') {
+    const reply = (connection.data.reply || '').trim();
+    if (!reply) {
+      throw new ApiRequestError(
+        'CLEANWISE AI returned an empty response. Please try again.',
+        { status: 502, source: 'parse' }
+      );
+    }
+    input.onDelta?.(reply, reply);
+    return connection.data;
+  }
+
+  const reader = connection.response.body!.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let accumulated = '';
+  let donePayload: WiseAiApiResponse | null = null;
+
+  const processBlock = (block: string) => {
+    const parsed = parseSseEventBlock(block);
+    if (!parsed || !parsed.data || typeof parsed.data !== 'object') return;
+
+    const payload = parsed.data as Record<string, unknown>;
+    const eventType =
+      typeof payload.type === 'string' ? payload.type : parsed.event;
+
+    if (eventType === 'meta') {
+      input.onMeta?.({
+        depth:
+          payload.depth === 'foundational' || payload.depth === 'technical'
+            ? payload.depth
+            : input.depth,
+        model: typeof payload.model === 'string' ? payload.model : '',
+      });
+      return;
+    }
+
+    if (eventType === 'delta' && typeof payload.text === 'string' && payload.text) {
+      accumulated += payload.text;
+      input.onDelta?.(payload.text, accumulated);
+      return;
+    }
+
+    if (eventType === 'done') {
+      const replyText =
+        typeof payload.reply === 'string' && payload.reply.trim()
+          ? payload.reply.trim()
+          : accumulated.trim();
+      donePayload = {
+        reply: replyText,
+        depth:
+          payload.depth === 'foundational' || payload.depth === 'technical'
+            ? payload.depth
+            : input.depth,
+        generatedAt:
+          typeof payload.generatedAt === 'string'
+            ? payload.generatedAt
+            : new Date().toISOString(),
+      };
+      return;
+    }
+
+    if (eventType === 'error') {
+      const status =
+        typeof payload.status === 'number' ? payload.status : 502;
+      const source =
+        typeof payload.source === 'string' ? payload.source : 'upstream';
+      const retryAfterSeconds =
+        typeof payload.retryAfterSeconds === 'number'
+          ? payload.retryAfterSeconds
+          : undefined;
+      recordEndpointCooldownFromResponse(
+        connection.endpointKey,
+        status,
+        source,
+        retryAfterSeconds
+      );
+      throw new ApiRequestError(
+        typeof payload.error === 'string' && payload.error.trim()
+          ? payload.error
+          : 'CLEANWISE AI encountered an error while streaming the response.',
+        { status, source, retryAfterSeconds }
+      );
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) {
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() ?? '';
+        for (const block of blocks) {
+          if (block.trim()) {
+            processBlock(block);
+          }
+        }
+      }
+      if (done) {
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          processBlock(buffer);
+        }
+        break;
+      }
+    }
+  } catch (err) {
+    if (connection.didTimeout()) {
+      throw new ApiRequestError(
+        'CLEANWISE AI timed out while streaming the response. Please try again.',
+        { status: 504, source: 'timeout' }
+      );
+    }
+    if (
+      input.signal?.aborted ||
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      throw new ApiRequestError(
+        'Request cancelled during CLEANWISE AI conversation.',
+        { status: 499, source: 'validation' }
+      );
+    }
+    throw err;
+  } finally {
+    connection.cleanup();
+    try {
+      await reader.cancel();
+    } catch {
+      // Stream already closed
+    }
+  }
+
+  if (donePayload) {
+    return donePayload;
+  }
+
+  if (accumulated.trim()) {
+    return {
+      reply: accumulated.trim(),
+      depth: input.depth,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  throw new ApiRequestError(
+    'CLEANWISE AI stream closed before returning a complete answer. Please try again.',
+    { status: 502, source: 'upstream' }
   );
 }
 
@@ -115,7 +333,7 @@ export function subscribeWiseAiConversations(
         handleFirestoreError(err, OperationType.LIST, 'wiseAiConversations');
       } catch {
         onPermissionOrSyncError(
-          'Cloud history sync paused. Deploy updated Firestore rules to enable cross-session Wise AI history.'
+          'Cloud history sync paused. Verify Firestore rules to enable cross-session CLEANWISE AI history.'
         );
       }
     }
@@ -178,7 +396,7 @@ export async function persistWiseAiMessage(params: {
   const safeContent = params.content.trim().slice(0, 8000);
   if (!safeContent) return;
 
-  const safeTitle = params.title.trim().slice(0, 120) || 'Wise AI Thread';
+  const safeTitle = params.title.trim().slice(0, 120) || 'CLEANWISE AI Thread';
   const safePreview = buildMessagePreview(safeContent).slice(0, 200);
   const clampedCount = Math.max(0, Math.min(500, params.nextMessageCount));
 

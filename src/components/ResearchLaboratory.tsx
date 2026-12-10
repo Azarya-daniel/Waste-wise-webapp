@@ -324,7 +324,7 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'wastewise-school-audit.csv';
+    a.download = 'cleanwise-school-audit.csv';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -334,10 +334,10 @@ export const ResearchLaboratory: React.FC<ResearchLaboratoryProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
         <div className="max-w-3xl">
           <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
-            Module 06 · Citizen Science &amp; School Waste-Audit Workbench
+            Core Feature 06 · Citizen Science &amp; School Waste-Audit Workbench
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
-            Scientific Research Laboratory
+            Research Lab
           </h1>
           <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Formulate testable waste-reduction hypotheses, record gravimetric

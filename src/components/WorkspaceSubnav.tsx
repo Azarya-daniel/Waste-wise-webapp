@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolvePrimaryNavSection } from '../lib/routes';
 import type { WasteSection } from '../types';
 
 interface WorkspaceSubnavProps {
@@ -7,30 +8,30 @@ interface WorkspaceSubnavProps {
 }
 
 const WORKSPACE_TABS: { id: WasteSection; label: string }[] = [
-  { id: 'intelligence', label: 'AI Waste Intelligence' },
-  { id: 'explorer', label: 'Science Explorer' },
-  { id: 'impact', label: 'Impact Intelligence' },
-  { id: 'simulator', label: 'Simulator' },
-  { id: 'wastewatch', label: 'WasteWatch Map' },
-  { id: 'research', label: 'Research Lab' },
-  { id: 'observatory', label: 'Global Observatory' },
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'intelligence', label: 'AI Waste Scanner' },
   { id: 'ecochallenge', label: 'EcoChallenge' },
+  { id: 'wastewatch', label: 'WasteWatch' },
+  { id: 'explorer', label: 'Waste Science Explorer' },
+  { id: 'research', label: 'Research Lab' },
 ];
 
 export const WorkspaceSubnav: React.FC<WorkspaceSubnavProps> = ({
   activeSection,
   onNavigate,
 }) => {
+  const primaryActive = resolvePrimaryNavSection(activeSection);
+
   return (
     <div className="bg-slate-50 dark:bg-[#0B192C] border-b border-slate-200 dark:border-[#1E3252] transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div
           role="tablist"
-          aria-label="WasteWise modules"
+          aria-label="CLEANWISE core features"
           className="flex items-center gap-1.5 py-2.5 overflow-x-auto"
         >
           {WORKSPACE_TABS.map((tab) => {
-            const active = activeSection === tab.id;
+            const active = primaryActive === tab.id;
             return (
               <button
                 key={tab.id}

@@ -33,7 +33,13 @@ const PRESETS: Record<string, WasteStreamEntry[]> = {
   ],
 };
 
-export const ImpactIntelligence: React.FC = () => {
+interface ImpactIntelligenceProps {
+  embedded?: boolean;
+}
+
+export const ImpactIntelligence: React.FC<ImpactIntelligenceProps> = ({
+  embedded = false,
+}) => {
   const [entries, setEntries] = useState<WasteStreamEntry[]>(INITIAL_STREAMS);
   const [contaminationLossPct, setContaminationLossPct] = useState<number>(8);
 
@@ -180,7 +186,7 @@ export const ImpactIntelligence: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'wastewise-impact-report.csv';
+    a.download = 'cleanwise-impact-report.csv';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -194,15 +200,21 @@ export const ImpactIntelligence: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+    <div className={embedded ? 'space-y-2' : 'max-w-7xl mx-auto px-4 sm:px-6 py-10'}>
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
         <div className="max-w-3xl">
           <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-            Module 03 · Lifecycle Carbon, Energy &amp; Water Modeling
+            Supporting Tool · Lifecycle Carbon, Energy &amp; Water Modeling
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
-            Environmental Impact Intelligence
-          </h1>
+          {embedded ? (
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
+              Environmental Impact Calculator
+            </h2>
+          ) : (
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
+              Environmental Impact Calculator
+            </h1>
+          )}
           <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Quantify estimated greenhouse gas emissions, embodied energy
             savings, and landfill displacement across waste streams using

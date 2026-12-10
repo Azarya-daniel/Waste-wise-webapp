@@ -1,7 +1,10 @@
 import React, { useState, useMemo } from 'react';
+import { FlaskConical, Globe2, RefreshCw } from 'lucide-react';
 import { MATERIAL_ENCYCLOPEDIA, MaterialScienceEntry } from '../lib/wastewiseData';
 import { SCANNER_WASTE_CATEGORIES } from '../lib/wasteAnalysisSchema';
-import type { WasteCategory } from '../types';
+import { GlobalObservatory } from './GlobalObservatory';
+import { WasteTransformationSimulator } from './WasteTransformationSimulator';
+import type { WasteCategory, WasteReportRecord } from '../types';
 
 const CATEGORIES: ('All' | WasteCategory)[] = [
   'All',
@@ -110,7 +113,16 @@ function SpiderRadarChart({
   );
 }
 
-export const WasteScienceExplorer: React.FC = () => {
+interface WasteScienceExplorerProps {
+  communityReports?: WasteReportRecord[];
+}
+
+type ExplorerSubView = 'encyclopedia' | 'simulator' | 'observatory';
+
+export const WasteScienceExplorer: React.FC<WasteScienceExplorerProps> = ({
+  communityReports = [],
+}) => {
+  const [activeView, setActiveView] = useState<ExplorerSubView>('encyclopedia');
   const [categoryFilter, setCategoryFilter] = useState<'All' | WasteCategory>('All');
   const [selectedId, setSelectedId] = useState<string>(MATERIAL_ENCYCLOPEDIA[0].id);
   const [compareId, setCompareId] = useState<string>('alu-metal');
@@ -131,23 +143,78 @@ export const WasteScienceExplorer: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-      <div className="max-w-3xl mb-8">
+      <div className="max-w-3xl mb-6">
         <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-          Module 02 · Material Chemistry &amp; Engineering Reference
+          Core Feature 05 · Material Chemistry, Transformations &amp; Global Baselines
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
           Waste Science Explorer
         </h1>
         <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-          Investigate molecular structures, thermal melting transitions,
-          degradation kinetics, and industrial recovery workflows across all 11
-          WasteWise material categories—including polymers #1–#7, bioplastics,
-          textiles, elastomers, composites, and household hazardous streams.
+          Investigate molecular structures, thermal transitions, and degradation
+          kinetics across all 11 CLEANWISE categories, simulate industrial
+          recovery pathways, or compare verified global waste baselines.
         </p>
       </div>
 
-      {/* Category Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-[#0B192C] dark:border dark:border-[#1E3252] rounded-lg mb-8 w-full">
+      {/* Sub-view switcher: Material Encyclopedia | Transformation Simulator | Global Observatory */}
+      <div
+        role="tablist"
+        aria-label="Waste Science Explorer sections"
+        className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-lg mb-8"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'encyclopedia'}
+          onClick={() => setActiveView('encyclopedia')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            activeView === 'encyclopedia'
+              ? 'bg-white dark:bg-emerald-600 text-[#0B192C] dark:text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white'
+          }`}
+        >
+          <FlaskConical className="w-3.5 h-3.5" />
+          Material Encyclopedia
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'simulator'}
+          onClick={() => setActiveView('simulator')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            activeView === 'simulator'
+              ? 'bg-white dark:bg-emerald-600 text-[#0B192C] dark:text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white'
+          }`}
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Transformation Simulator
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'observatory'}
+          onClick={() => setActiveView('observatory')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            activeView === 'observatory'
+              ? 'bg-white dark:bg-emerald-600 text-[#0B192C] dark:text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-[#0B192C] dark:hover:text-white'
+          }`}
+        >
+          <Globe2 className="w-3.5 h-3.5" />
+          Global Observatory
+        </button>
+      </div>
+
+      {activeView === 'simulator' ? (
+        <WasteTransformationSimulator embedded />
+      ) : activeView === 'observatory' ? (
+        <GlobalObservatory embedded communityReports={communityReports} />
+      ) : (
+        <>
+          {/* Category Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-[#0B192C] dark:border dark:border-[#1E3252] rounded-lg mb-8 w-full">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
@@ -425,6 +492,8 @@ export const WasteScienceExplorer: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

@@ -119,7 +119,7 @@ export function formatFirebaseAuthError(
   const rawMessage = error instanceof Error ? error.message : String(error);
   const inIframe = options?.inIframe ?? isEmbeddedIframe();
   const iframeTip = inIframe
-    ? ' Embedded preview frames often block Google Sign-In popups or third-party browser storage. Try opening WasteWise in a new browser tab to sign in.'
+    ? ' Embedded preview frames often block Google Sign-In popups or third-party browser storage. Try opening CLEANWISE in a new browser tab to sign in.'
     : '';
 
   if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
@@ -136,7 +136,7 @@ export function formatFirebaseAuthError(
     return `Sign-in popup was blocked by your browser.${iframeTip || ' Allow popups for this site and try signing in again.'}`;
   }
   if (code === 'auth/web-storage-unsupported' || rawMessage.includes('auth/web-storage-unsupported')) {
-    return 'Browser storage or third-party cookies are blocked in this embedded view. Open WasteWise in a new browser tab or enable cookies/storage to sign in.';
+    return 'Browser storage or third-party cookies are blocked in this embedded view. Open CLEANWISE in a new browser tab or enable cookies/storage to sign in.';
   }
   if (
     code === 'auth/popup-closed-by-user' ||

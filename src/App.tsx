@@ -53,7 +53,7 @@ import { ResearchLaboratory } from './components/ResearchLaboratory';
 import { GlobalObservatory } from './components/GlobalObservatory';
 import { EcoChallengeHub } from './components/EcoChallengeHub';
 import { Footer } from './components/Footer';
-import { WiseAiAssistant } from './components/WiseAiAssistant';
+import { CleanwiseAiAssistant } from './components/cleanwise-ai/CleanwiseAiAssistant';
 import type {
   ResearchRecord,
   SavedScanRecord,
@@ -135,7 +135,7 @@ export default function App() {
     document.title =
       activeSection === 'landing' || activeSection === 'home'
         ? def.title
-        : `${def.title} — WasteWise`;
+        : `${def.title} — CLEANWISE`;
   }, [activeSection]);
 
   // Auth listener, admin marker lookup & user profile bootstrap
@@ -186,7 +186,7 @@ export default function App() {
           if (!snap.exists()) {
             await setDoc(userRef, {
               uid: nextUser.uid,
-              displayName: (nextUser.displayName || 'WasteWise Member').slice(0, 80),
+              displayName: (nextUser.displayName || 'CLEANWISE Member').slice(0, 80),
               ecoPoints: 0,
               completedChallenges: [],
               badges: [],
@@ -200,7 +200,7 @@ export default function App() {
             handleFirestoreError(err, OperationType.WRITE, `users/${nextUser.uid}`);
           } catch {
             setAuthError(
-              'Signed in, but could not access your Firestore profile yet. Verify Cloud Firestore and rules in Firebase Console (wastewise-9d842).'
+              'Signed in, but could not access your CLEANWISE Firestore profile yet. Verify Cloud Firestore and rules in Firebase Console (wastewise-9d842).'
             );
           }
         }
@@ -236,7 +236,7 @@ export default function App() {
           handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
         } catch {
           setAuthError(
-            'Unable to sync user profile with Firestore. Ensure Firestore Database and security rules are enabled for wastewise-9d842.'
+            'Unable to sync your CLEANWISE profile with Firestore. Ensure Firestore Database and security rules are enabled for wastewise-9d842.'
           );
         }
       }
@@ -464,7 +464,7 @@ export default function App() {
             rel="noopener noreferrer"
             className="inline-flex items-center px-2.5 py-1 rounded-md bg-rose-900 text-white dark:bg-emerald-600 dark:hover:bg-emerald-500 font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
           >
-            Open WasteWise in New Tab
+            Open CLEANWISE in New Tab
           </a>
         )}
         <button
@@ -486,7 +486,7 @@ export default function App() {
         <div className="min-h-[65vh] flex flex-col items-center justify-center px-4 text-center">
           <div className="w-8 h-8 rounded-full border-2 border-emerald-600 dark:border-emerald-400 border-t-transparent animate-spin mb-4" />
           <p className="font-display text-base font-semibold text-[#0B192C] dark:text-white">
-            Verifying WasteWise session...
+            Verifying CLEANWISE session...
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Restoring your environmental workspace
@@ -566,7 +566,7 @@ export default function App() {
     }
 
     if (activeSection === 'explorer') {
-      return <WasteScienceExplorer />;
+      return <WasteScienceExplorer communityReports={communityReports} />;
     }
 
     if (activeSection === 'impact') {
@@ -665,7 +665,7 @@ export default function App() {
         </div>
       )}
 
-      <WiseAiAssistant
+      <CleanwiseAiAssistant
         user={user}
         onSignIn={() => void handleSignIn()}
         open={wiseAiOpen}

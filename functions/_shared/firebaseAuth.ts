@@ -333,7 +333,7 @@ export async function verifyFirebaseIdToken(
       ok: false,
       status: 401,
       source: 'auth',
-      error: 'Firebase token issuer or audience does not match this WasteWise project.',
+      error: 'Firebase token issuer or audience does not match this CLEANWISE project.',
     };
   }
 
@@ -414,7 +414,7 @@ export async function verifyFirebaseIdToken(
       ok: false,
       status: 403,
       source: 'auth',
-      error: 'A verified Google account is required to access WasteWise AI endpoints.',
+      error: 'A verified Google account is required to access CLEANWISE AI endpoints.',
     };
   }
 
@@ -443,7 +443,7 @@ export async function authenticateFirebaseRequest(
       ok: false,
       status: 401,
       source: 'auth',
-      error: 'Authentication required. Please sign in with Google to use WasteWise AI services.',
+      error: 'Authentication required. Please sign in with Google to use CLEANWISE AI services.',
     };
   }
 

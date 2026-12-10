@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B192C] dark:bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-[#132945] dark:hover:bg-emerald-500 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              Reload WasteWise
+              Reload CLEANWISE
             </button>
           </div>
         </div>

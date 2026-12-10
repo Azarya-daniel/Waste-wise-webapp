@@ -64,6 +64,9 @@ export interface GeminiClientLike {
   chats: {
     create: (params: Record<string, unknown>) => {
       sendMessage: (params: Record<string, unknown>) => Promise<unknown>;
+      sendMessageStream?: (
+        params: Record<string, unknown>
+      ) => Promise<AsyncIterable<unknown>>;
     };
   };
 }
@@ -438,7 +441,7 @@ function getTimeoutMessageForEndpoint(endpoint: GeminiEndpointKind): string {
     case 'research-review':
       return 'The AI peer-review request timed out. Please try submitting your audit review again.';
     case 'wise-ai':
-      return 'Wise AI took too long to respond and the request timed out. Please try sending your message again.';
+      return 'CLEANWISE AI took too long to respond and the request timed out. Please try sending your message again.';
     case 'analyze-waste':
     default:
       return 'The AI analysis request timed out. Please try again with a smaller or clearer image.';
@@ -1256,7 +1259,7 @@ export function validateAiEndpointPayload(
       ok: false,
       status: 400,
       source: 'validation',
-      error: 'Please enter a message for Wise AI.',
+      error: 'Please enter a message for CLEANWISE AI.',
     };
   }
   if (payload.message.length > 4000) {
@@ -1309,7 +1312,7 @@ export async function analyzeWasteImageRequest(
 
     const existingInFlight = inFlightImageAnalyses.get(fingerprint);
     if (existingInFlight) {
-      console.info('[WasteWise AI] Deduplicated concurrent analyze-waste call', {
+      console.info('[CLEANWISE AI] Deduplicated concurrent analyze-waste call', {
         requestId,
         userTag,
       });
@@ -1348,7 +1351,7 @@ export async function analyzeWasteImageRequest(
       Math.max(400, Math.floor(timeoutMs * 0.2))
     );
 
-    console.info('[WasteWise AI] analyze-waste started', {
+    console.info('[CLEANWISE AI] analyze-waste started', {
       requestId,
       userTag,
       model,
@@ -1382,7 +1385,7 @@ export async function analyzeWasteImageRequest(
                       },
                       {
                         text: `Analyze this photograph of any waste item, organic fraction, composite packaging, textile, elastomer, or hazardous household item as an environmental material scientist.${contextNote}
-Provide a rigorous, scientifically accurate classification across all 11 WasteWise taxonomy categories.
+Provide a rigorous, scientifically accurate classification across all 11 CLEANWISE taxonomy categories.
 
 Classification & Scientific Rules:
 1. Visual vs. Confirmed Evidence:
@@ -1409,7 +1412,7 @@ Classification & Scientific Rules:
                   config: {
                     abortSignal,
                     systemInstruction:
-                      'You are WasteWise Material Intelligence, an environmental chemistry, polymer engineering, and hazardous-waste taxonomy analyzer. Classify organic, synthetic, composite, textile, rubber, electronic, and hazardous household materials with strict scientific rigor and honest uncertainty disclosure. Return only valid JSON matching the provided schema.',
+                      'You are CLEANWISE Material Intelligence, an environmental chemistry, polymer engineering, and hazardous-waste taxonomy analyzer. Classify organic, synthetic, composite, textile, rubber, electronic, and hazardous household materials with strict scientific rigor and honest uncertainty disclosure. Return only valid JSON matching the provided schema.',
                     thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                     responseMimeType: 'application/json',
                     responseSchema: WASTE_ANALYSIS_RESPONSE_SCHEMA,
@@ -1473,7 +1476,7 @@ Classification & Scientific Rules:
           const remainingMs = deadlineAtMs - Date.now();
           if (abortSignal.aborted || remainingMs < minStrictRetryBudgetMs) {
             console.warn(
-              '[WasteWise AI] analyze-waste skipping strict JSON retry due to remaining deadline budget',
+              '[CLEANWISE AI] analyze-waste skipping strict JSON retry due to remaining deadline budget',
               {
                 requestId,
                 userTag,
@@ -1484,7 +1487,7 @@ Classification & Scientific Rules:
           }
 
           console.warn(
-            '[WasteWise AI] analyze-waste first parse/validation failed, retrying once within shared deadline',
+            '[CLEANWISE AI] analyze-waste first parse/validation failed, retrying once within shared deadline',
             {
               requestId,
               userTag,
@@ -1498,7 +1501,7 @@ Classification & Scientific Rules:
       );
 
       if (!attempt.analysis) {
-        console.error('[WasteWise AI] analyze-waste failed validation', {
+        console.error('[CLEANWISE AI] analyze-waste failed validation', {
           requestId,
           userTag,
           finishReason: attempt.finishReason,
@@ -1514,7 +1517,7 @@ Classification & Scientific Rules:
         };
       }
 
-      console.info('[WasteWise AI] analyze-waste succeeded', {
+      console.info('[CLEANWISE AI] analyze-waste succeeded', {
         requestId,
         userTag,
         finishReason: attempt.finishReason,
@@ -1545,7 +1548,7 @@ Classification & Scientific Rules:
     ) {
       lastUserScanRequestMs.delete(verifiedUid);
     }
-    console.error('[WasteWise AI] analyze-waste error', {
+    console.error('[CLEANWISE AI] analyze-waste error', {
       requestId,
       userTag,
       status: formatted.status,
@@ -1627,7 +1630,7 @@ export async function wasteChatRequest(
           config: {
             abortSignal,
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            systemInstruction: `You are the WasteWise Environmental Science & Material Chemistry assistant. Answer follow-up questions accurately, concisely, and with scientific rigor.
+            systemInstruction: `You are CLEANWISE AI (Specimen Science Mode), the CLEANWISE Environmental Science & Material Chemistry assistant. Answer follow-up questions accurately, concisely, and with scientific rigor.
 Active scanned specimen report: ${contextJson}
 Guidelines:
 - Reference polymer chemistry, biodegradation pathways, composting C:N balance, anaerobic vs aerobic decomposition, thermodynamics, or lifecycle science accurately.
@@ -1671,7 +1674,7 @@ Guidelines:
     };
   } catch (err) {
     const formatted = formatGeminiApiError(err, envConfig, 'waste-chat');
-    console.error('[WasteWise AI] waste-chat error', {
+    console.error('[CLEANWISE AI] waste-chat error', {
       userTag,
       status: formatted.status,
       source: formatted.source,
@@ -1784,7 +1787,7 @@ Provide:
     };
   } catch (err) {
     const formatted = formatGeminiApiError(err, envConfig, 'research-review');
-    console.error('[WasteWise AI] research-review error', {
+    console.error('[CLEANWISE AI] research-review error', {
       userTag,
       status: formatted.status,
       source: formatted.source,
@@ -1804,6 +1807,22 @@ Provide:
 
 export type WiseAiDepth = 'foundational' | 'academic' | 'technical';
 
+export type WiseAiStreamEvent =
+  | { type: 'meta'; depth: WiseAiDepth; model: string }
+  | { type: 'delta'; text: string }
+  | { type: 'done'; reply: string; depth: WiseAiDepth; generatedAt: string }
+  | {
+      type: 'error';
+      status: number;
+      source: ApiErrorSource;
+      error: string;
+      retryAfterSeconds?: number;
+    };
+
+export function formatSseEvent(eventName: string, data: unknown): string {
+  return `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
 function normalizeWiseAiDepth(rawDepth: unknown): WiseAiDepth {
   if (rawDepth === 'foundational' || rawDepth === 'technical') {
     return rawDepth;
@@ -1822,6 +1841,158 @@ const WISE_AI_DEPTH_INSTRUCTIONS: Record<WiseAiDepth, string> = {
 
 const DEFAULT_WISE_AI_TIMEOUT_MS = 30_000;
 
+interface PreparedWiseAiContext {
+  ai: GeminiClientLike;
+  model: string;
+  depth: WiseAiDepth;
+  safeMessage: string;
+  normalizedTurns: Array<{
+    role: 'user' | 'model';
+    parts: Array<{ text: string }>;
+  }>;
+  systemInstruction: string;
+  timeoutMs: number;
+}
+
+function buildCleanwiseAiSystemInstruction(
+  depth: WiseAiDepth,
+  safeTitle: string
+): string {
+  const threadContextLine = safeTitle
+    ? `\nCurrent conversation topic: ${safeTitle}`
+    : '';
+
+  return `You are CLEANWISE AI, the intelligent environmental science, sustainability, and waste-management companion for CLEANWISE ("Smarter Thinking. Cleaner Living.").${threadContextLine}
+${WISE_AI_DEPTH_INSTRUCTIONS[depth]}
+
+Domain Expertise:
+1. Waste Science & Material Sorting: polymer classification (#1 PET through #7), organic vs inorganic vs composite fractions, composting carbon-to-nitrogen (C:N) balance, aerobic decomposition vs anaerobic landfill methane (CH4), paper/glass/metal/e-waste recovery, and hazardous household waste handling.
+2. Environmental Science & Ecosystems: biogeochemical cycles, climate & greenhouse gases, soil microbiology, water & air pollution, microplastic transport, biodiversity, and circular-economy lifecycle thinking.
+3. Wastewater & Sewage Treatment Science: preliminary screening & grit removal, primary sedimentation, secondary biological treatment (activated sludge, aerobic/anaerobic digestion, BOD/COD reduction), tertiary nutrient removal (nitrogen & phosphorus), disinfection, biosolids management, and watershed protection.
+4. Environmental Research, Innovation & Practical Action: gravimetric waste audits, experimental hypotheses, sustainable solutions, and community environmental action.
+5. Scientific Rigor & Honesty:
+   - Clearly distinguish well-established scientific principles from context-dependent estimates or emerging research.
+   - Explicitly state uncertainty when outcomes depend on local municipal rules, material additives, temperature, or site measurements.
+   - Never fabricate municipal facility addresses, statistics, or citations.
+   - Format answers cleanly with concise headings (###), bullet points (- ), **bold** key terms, and code/formula blocks (\`\`\`) only when genuinely helpful.`;
+}
+
+function prepareWiseAiExecution(
+  body: unknown,
+  envConfig?: GeminiRuntimeEnv
+): ServiceResult<PreparedWiseAiContext> {
+  const payload = (body && typeof body === 'object' ? body : {}) as {
+    message?: unknown;
+    history?: unknown;
+    depth?: unknown;
+    conversationTitle?: unknown;
+  };
+
+  const validation = validateAiEndpointPayload('wise-ai', payload);
+  if (!validation.ok) {
+    return validation as ServiceResult<PreparedWiseAiContext>;
+  }
+
+  const activeCooldown = getRemainingUpstreamCooldownSeconds();
+  if (activeCooldown > 0) {
+    return {
+      ok: false,
+      status: 429,
+      source: 'quota',
+      retryAfterSeconds: activeCooldown,
+      error: `CLEANWISE AI is temporarily unavailable due to API usage limits. Please wait ${activeCooldown} seconds before sending another message.`,
+    };
+  }
+
+  const depth = normalizeWiseAiDepth(payload.depth);
+  const safeMessage = (payload.message as string).trim().slice(0, 4000);
+  const safeTitle =
+    typeof payload.conversationTitle === 'string' &&
+    payload.conversationTitle.trim().length > 0
+      ? payload.conversationTitle.trim().slice(0, 120)
+      : '';
+
+  const normalizedTurns: Array<{
+    role: 'user' | 'model';
+    parts: Array<{ text: string }>;
+  }> = [];
+
+  if (Array.isArray(payload.history)) {
+    for (const item of payload.history.slice(-20)) {
+      if (!item || typeof item !== 'object') continue;
+      const rawItem = item as {
+        role?: unknown;
+        content?: unknown;
+        text?: unknown;
+      };
+      const rawText =
+        typeof rawItem.content === 'string'
+          ? rawItem.content
+          : typeof rawItem.text === 'string'
+          ? rawItem.text
+          : '';
+      const cleanedText = rawText.trim().slice(0, 4000);
+      if (!cleanedText) continue;
+
+      const mappedRole =
+        rawItem.role === 'user'
+          ? 'user'
+          : rawItem.role === 'assistant' || rawItem.role === 'model'
+          ? 'model'
+          : null;
+      if (!mappedRole) continue;
+
+      if (normalizedTurns.length === 0 && mappedRole !== 'user') {
+        continue;
+      }
+      normalizedTurns.push({
+        role: mappedRole,
+        parts: [{ text: cleanedText }],
+      });
+    }
+  }
+
+  const ai = getGeminiClient(envConfig);
+  const model = getConfiguredModelName(envConfig);
+  const timeoutMs = resolveTimeoutMs(DEFAULT_WISE_AI_TIMEOUT_MS, envConfig);
+  const systemInstruction = buildCleanwiseAiSystemInstruction(depth, safeTitle);
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      ai,
+      model,
+      depth,
+      safeMessage,
+      normalizedTurns,
+      systemInstruction,
+      timeoutMs,
+    },
+  };
+}
+
+function extractGeminiChunkDelta(chunk: unknown): string {
+  if (!chunk || typeof chunk !== 'object') return '';
+  const rec = chunk as GeminiResponseLike;
+  const parts = rec.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts) && parts.length > 0) {
+    const joined = parts
+      .filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text ?? '')
+      .join('');
+    if (joined) return joined;
+  }
+  try {
+    if (typeof rec.text === 'string') {
+      return rec.text;
+    }
+  } catch {
+    // Ignore SDK getter edge cases on empty thought-only chunks
+  }
+  return '';
+}
+
 export async function wiseAiRequest(
   body: unknown,
   envConfig?: GeminiRuntimeEnv,
@@ -1836,105 +2007,30 @@ export async function wiseAiRequest(
 > {
   const userTag = verifiedUid.slice(0, 8);
   try {
-    const payload = (body && typeof body === 'object' ? body : {}) as {
-      message?: unknown;
-      history?: unknown;
-      depth?: unknown;
-      conversationTitle?: unknown;
-    };
-
-    const validation = validateAiEndpointPayload('wise-ai', payload);
-    if (!validation.ok) {
-      return validation as ServiceResult<{
+    const prepared = prepareWiseAiExecution(body, envConfig);
+    if (!prepared.ok) {
+      return prepared as ServiceResult<{
         reply: string;
         depth: WiseAiDepth;
         generatedAt: string;
       }>;
     }
 
-    const activeCooldown = getRemainingUpstreamCooldownSeconds();
-    if (activeCooldown > 0) {
-      return {
-        ok: false,
-        status: 429,
-        source: 'quota',
-        retryAfterSeconds: activeCooldown,
-        error: `Wise AI is temporarily unavailable due to Gemini API usage limits. Please wait ${activeCooldown} seconds before sending another message.`,
-      };
-    }
-
-    const depth = normalizeWiseAiDepth(payload.depth);
-    const safeMessage = (payload.message as string).trim().slice(0, 4000);
-    const safeTitle =
-      typeof payload.conversationTitle === 'string' &&
-      payload.conversationTitle.trim().length > 0
-        ? payload.conversationTitle.trim().slice(0, 120)
-        : '';
-
-    const normalizedTurns: Array<{
-      role: 'user' | 'model';
-      parts: Array<{ text: string }>;
-    }> = [];
-
-    if (Array.isArray(payload.history)) {
-      for (const item of payload.history.slice(-20)) {
-        if (!item || typeof item !== 'object') continue;
-        const rawItem = item as {
-          role?: unknown;
-          content?: unknown;
-          text?: unknown;
-        };
-        const rawText =
-          typeof rawItem.content === 'string'
-            ? rawItem.content
-            : typeof rawItem.text === 'string'
-            ? rawItem.text
-            : '';
-        const cleanedText = rawText.trim().slice(0, 4000);
-        if (!cleanedText) continue;
-
-        const mappedRole =
-          rawItem.role === 'user'
-            ? 'user'
-            : rawItem.role === 'assistant' || rawItem.role === 'model'
-            ? 'model'
-            : null;
-        if (!mappedRole) continue;
-
-        if (normalizedTurns.length === 0 && mappedRole !== 'user') {
-          continue;
-        }
-        normalizedTurns.push({
-          role: mappedRole,
-          parts: [{ text: cleanedText }],
-        });
-      }
-    }
-
-    const ai = getGeminiClient(envConfig);
-    const timeoutMs = resolveTimeoutMs(DEFAULT_WISE_AI_TIMEOUT_MS, envConfig);
-    const threadContextLine = safeTitle
-      ? `\nCurrent conversation topic: ${safeTitle}`
-      : '';
-
-    const systemInstruction = `You are Wise AI, the WasteWise intelligent environmental science and waste-management companion.${threadContextLine}
-${WISE_AI_DEPTH_INSTRUCTIONS[depth]}
-
-Domain Expertise:
-1. Waste Science & Material Sorting: polymer classification (#1 PET through #7), organic vs inorganic vs composite fractions, composting carbon-to-nitrogen (C:N) balance, aerobic decomposition vs anaerobic landfill methane (CH4), paper/glass/metal/e-waste recovery, and hazardous household waste handling.
-2. Environmental Science & Ecosystems: biogeochemical cycles, greenhouse gases, soil microbiology, water & air pollution, microplastic transport, biodiversity, and circular-economy lifecycle thinking.
-3. Wastewater & Sewage Treatment Science: preliminary screening & grit removal, primary sedimentation, secondary biological treatment (activated sludge, aerobic/anaerobic digestion, BOD/COD reduction), tertiary nutrient removal (nitrogen & phosphorus), disinfection, biosolids management, and watershed protection.
-4. Scientific Education & Epistemic Rigor:
-   - Clearly distinguish well-established scientific principles from context-dependent estimates or emerging research.
-   - Explicitly note uncertainty when outcomes depend on local municipal rules, material additives, temperature, or site measurements.
-   - Never fabricate municipal facility addresses, statistics, or citations.
-   - Format answers with concise headings (###), bullet points (- ), and **bold** key terms for fast scanning.`;
+    const {
+      ai,
+      model,
+      depth,
+      safeMessage,
+      normalizedTurns,
+      systemInstruction,
+      timeoutMs,
+    } = prepared.data;
 
     const response = await withTimeoutAbort(
       timeoutMs,
       (abortSignal, deadlineAtMs) => {
         const chat = ai.chats.create({
-          model: getConfiguredModelName(envConfig),
+          model,
           history: normalizedTurns,
           config: {
             abortSignal,
@@ -1967,7 +2063,7 @@ Domain Expertise:
         status: 502,
         source: 'parse',
         error:
-          'Wise AI returned an empty response. Please rephrase your question and try again.',
+          'CLEANWISE AI returned an empty response. Please rephrase your question and try again.',
       };
     }
 
@@ -1982,7 +2078,259 @@ Domain Expertise:
     };
   } catch (err) {
     const formatted = formatGeminiApiError(err, envConfig, 'wise-ai');
-    console.error('[WasteWise AI] wise-ai error', {
+    console.error('[CLEANWISE AI] wise-ai error', {
+      userTag,
+      status: formatted.status,
+      source: formatted.source,
+      retryAfterSeconds: formatted.retryAfterSeconds,
+    });
+    return {
+      ok: false,
+      status: formatted.status,
+      source: formatted.source,
+      error: formatted.message,
+      ...(formatted.retryAfterSeconds
+        ? { retryAfterSeconds: formatted.retryAfterSeconds }
+        : {}),
+    };
+  }
+}
+
+export async function wiseAiStreamRequest(
+  body: unknown,
+  envConfig?: GeminiRuntimeEnv,
+  verifiedUid = 'anonymous',
+  requestSignal?: AbortSignal
+): Promise<
+  | {
+      ok: true;
+      status: 200;
+      depth: WiseAiDepth;
+      model: string;
+      abort: () => void;
+      stream: AsyncGenerator<WiseAiStreamEvent>;
+    }
+  | {
+      ok: false;
+      status: number;
+      source: ApiErrorSource;
+      error: string;
+      retryAfterSeconds?: number;
+    }
+> {
+  const userTag = verifiedUid.slice(0, 8);
+  const controller = new AbortController();
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  let externallyAborted = false;
+  let onExternalAbort: (() => void) | undefined;
+
+  const cleanupControls = () => {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+      timerId = undefined;
+    }
+    if (requestSignal && onExternalAbort) {
+      requestSignal.removeEventListener('abort', onExternalAbort);
+      onExternalAbort = undefined;
+    }
+  };
+
+  try {
+    const prepared = prepareWiseAiExecution(body, envConfig);
+    if (!prepared.ok) {
+      cleanupControls();
+      return prepared;
+    }
+
+    if (requestSignal?.aborted) {
+      cleanupControls();
+      return {
+        ok: false,
+        status: 499,
+        source: 'validation',
+        error: 'The AI request was cancelled.',
+      };
+    }
+
+    const {
+      ai,
+      model,
+      depth,
+      safeMessage,
+      normalizedTurns,
+      systemInstruction,
+      timeoutMs,
+    } = prepared.data;
+
+    const deadlineAtMs = Date.now() + timeoutMs;
+    timerId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    if (requestSignal) {
+      onExternalAbort = () => {
+        externallyAborted = true;
+        controller.abort();
+      };
+      requestSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    const chat = ai.chats.create({
+      model,
+      history: normalizedTurns,
+      config: {
+        abortSignal: controller.signal,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        systemInstruction,
+      },
+    });
+
+    const streamIterable: AsyncIterable<unknown> | null =
+      typeof chat.sendMessageStream === 'function'
+        ? await withTransientRetry(
+            () =>
+              chat.sendMessageStream!({
+                message: safeMessage,
+                config: { abortSignal: controller.signal },
+              }),
+            {
+              signal: controller.signal,
+              deadlineAtMs,
+              totalTimeoutMs: timeoutMs,
+            }
+          )
+        : null;
+
+    const fallbackResponsePromise =
+      streamIterable === null
+        ? withTransientRetry(
+            () =>
+              chat.sendMessage({
+                message: safeMessage,
+                config: { abortSignal: controller.signal },
+              }),
+            {
+              signal: controller.signal,
+              deadlineAtMs,
+              totalTimeoutMs: timeoutMs,
+            }
+          )
+        : null;
+
+    async function* generateEvents(): AsyncGenerator<WiseAiStreamEvent> {
+      let accumulated = '';
+      try {
+        yield { type: 'meta', depth, model };
+
+        if (streamIterable) {
+          for await (const chunk of streamIterable) {
+            if (timedOut) {
+              throw new RequestTimeoutError(timeoutMs);
+            }
+            if (externallyAborted || controller.signal.aborted) {
+              throw new RequestAbortedError();
+            }
+            const delta = extractGeminiChunkDelta(chunk);
+            if (delta) {
+              accumulated += delta;
+              yield { type: 'delta', text: delta };
+            }
+          }
+        } else if (fallbackResponsePromise) {
+          const singleResponse = await fallbackResponsePromise;
+          if (timedOut) {
+            throw new RequestTimeoutError(timeoutMs);
+          }
+          if (externallyAborted || controller.signal.aborted) {
+            throw new RequestAbortedError();
+          }
+          const { rawText } = extractGeminiResponseMeta(
+            singleResponse as GeminiResponseLike
+          );
+          if (rawText) {
+            accumulated = rawText;
+            yield { type: 'delta', text: rawText };
+          }
+        }
+
+        if (timedOut) {
+          throw new RequestTimeoutError(timeoutMs);
+        }
+        if (externallyAborted || controller.signal.aborted) {
+          return;
+        }
+
+        const finalReply = accumulated.trim();
+        if (!finalReply) {
+          yield {
+            type: 'error',
+            status: 502,
+            source: 'parse',
+            error:
+              'CLEANWISE AI returned an empty response. Please rephrase your question and try again.',
+          };
+          return;
+        }
+
+        yield {
+          type: 'done',
+          reply: finalReply,
+          depth,
+          generatedAt: new Date().toISOString(),
+        };
+      } catch (err) {
+        if (externallyAborted || err instanceof RequestAbortedError) {
+          return;
+        }
+        const effectiveErr = timedOut ? new RequestTimeoutError(timeoutMs) : err;
+        const formatted = formatGeminiApiError(
+          effectiveErr,
+          envConfig,
+          'wise-ai'
+        );
+        console.error('[CLEANWISE AI] wise-ai stream error', {
+          userTag,
+          status: formatted.status,
+          source: formatted.source,
+          retryAfterSeconds: formatted.retryAfterSeconds,
+        });
+        yield {
+          type: 'error',
+          status: formatted.status,
+          source: formatted.source,
+          error: formatted.message,
+          ...(formatted.retryAfterSeconds
+            ? { retryAfterSeconds: formatted.retryAfterSeconds }
+            : {}),
+        };
+      } finally {
+        cleanupControls();
+      }
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      depth,
+      model,
+      abort: () => {
+        externallyAborted = true;
+        controller.abort();
+        cleanupControls();
+      },
+      stream: generateEvents(),
+    };
+  } catch (err) {
+    cleanupControls();
+    const effectiveErr = timedOut
+      ? new RequestTimeoutError(
+          resolveTimeoutMs(DEFAULT_WISE_AI_TIMEOUT_MS, envConfig)
+        )
+      : err;
+    const formatted = formatGeminiApiError(effectiveErr, envConfig, 'wise-ai');
+    console.error('[CLEANWISE AI] wise-ai stream init error', {
       userTag,
       status: formatted.status,
       source: formatted.source,

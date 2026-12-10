@@ -300,7 +300,7 @@ function buildEcoInsights(params: {
           params.compositeCount === 1 ? '' : 's'
         }. Bonded foil, poly-lined paper, and coated layers require dedicated carton programs or residual bins to avoid ruining clean fiber bales.`,
         tone: 'amber',
-        actionLabel: 'Ask Wise AI why',
+        actionLabel: 'Ask CLEANWISE AI why',
         actionTarget: 'wiseai',
       });
     }

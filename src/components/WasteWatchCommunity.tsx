@@ -472,10 +472,10 @@ export const WasteWatchCommunity: React.FC<WasteWatchCommunityProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="max-w-3xl mb-8">
         <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
-          Module 05 · Geotagged Citizen Environmental Reporting
+          Core Feature 04 · Geotagged Citizen Environmental Reporting
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
-          WasteWatch Community
+          WasteWatch
         </h1>
         <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Document local waste accumulation, illegal dumping, and e-waste

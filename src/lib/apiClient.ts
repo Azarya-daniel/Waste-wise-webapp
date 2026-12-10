@@ -175,13 +175,10 @@ function createLinkedTimeoutController(
   };
 }
 
-export async function postApiJson<T>(
-  path: string,
-  payload: unknown,
-  actionLabel = 'request',
-  options?: PostApiOptions
-): Promise<T> {
-  const requireAuth = options?.requireAuth ?? true;
+async function resolveRequestAuth(
+  actionLabel: string,
+  requireAuth: boolean
+): Promise<{ idToken: string | null; uidScope: string }> {
   let idToken: string | null = null;
   let uidScope = 'anon';
 
@@ -216,13 +213,16 @@ export async function postApiJson<T>(
     }
   }
 
-  const endpointKey = normalizeEndpointKey(path);
+  return { idToken, uidScope };
+}
+
+function assertNotInCooldown(endpointKey: string, actionLabel: string): void {
   const cooldownStatus = getEndpointCooldownStatus(endpointKey);
   if (cooldownStatus.seconds > 0) {
     const activeSource = cooldownStatus.source ?? 'rate-limit';
     throw new ApiRequestError(
       activeSource === 'quota'
-        ? `AI analysis is temporarily unavailable due to Gemini API usage limits. Please wait ${cooldownStatus.seconds} seconds before trying again.`
+        ? `AI analysis is temporarily unavailable due to API usage limits. Please wait ${cooldownStatus.seconds} seconds before trying again.`
         : `Request limit reached for ${actionLabel}. Please wait ${cooldownStatus.seconds} seconds before trying again.`,
       {
         status: 429,
@@ -231,6 +231,171 @@ export async function postApiJson<T>(
       }
     );
   }
+}
+
+export function recordEndpointCooldownFromResponse(
+  endpointKey: string,
+  status: number,
+  errorSource: string,
+  retryAfterSeconds?: number
+): void {
+  if (status !== 429) return;
+  const cooldownSeconds = retryAfterSeconds ?? 30;
+  const cooldownUntil = Date.now() + cooldownSeconds * 1000;
+  const prevEndpointUntil = endpointCooldownUntilMs.get(endpointKey) ?? 0;
+  if (cooldownUntil > prevEndpointUntil) {
+    endpointCooldownUntilMs.set(endpointKey, cooldownUntil);
+  }
+  if (errorSource === 'quota' && cooldownUntil > upstreamQuotaCooldownUntilMs) {
+    upstreamQuotaCooldownUntilMs = cooldownUntil;
+  }
+}
+
+function buildErrorFromTextResponse(params: {
+  path: string;
+  url: string;
+  actionLabel: string;
+  endpointKey: string;
+  response: Response;
+  rawText: string;
+}): never {
+  const { path, url, actionLabel, endpointKey, response, rawText } = params;
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const headerRetryAfter = parseRetryAfterHeader(
+    response.headers.get('Retry-After')
+  );
+  const trimmed = rawText.trim();
+
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<!DOCTYPE') ||
+    trimmed.startsWith('<html');
+
+  if (looksLikeHtml) {
+    console.error(`[CLEANWISE Client] Received HTML instead of JSON from ${url}`, {
+      status: response.status,
+      contentType,
+    });
+
+    if (response.status === 413) {
+      throw new ApiRequestError(
+        'Upload error (HTTP 413): The image payload exceeded the server size limit. Please select a smaller photograph.',
+        { status: 413, source: 'validation' }
+      );
+    }
+
+    if (response.status === 200 || response.status === 404) {
+      throw new ApiRequestError(
+        `Routing error (HTTP ${response.status}): The API route "${path}" returned an HTML page instead of the backend function.`,
+        { status: response.status, source: 'routing' }
+      );
+    }
+
+    if (response.status === 502 || response.status === 504) {
+      throw new ApiRequestError(
+        `Gateway error (HTTP ${response.status}): The serverless backend timed out or failed to respond during ${actionLabel}. Please try again.`,
+        { status: response.status, source: 'timeout' }
+      );
+    }
+
+    throw new ApiRequestError(
+      `Server routing error (HTTP ${response.status}): Received HTML instead of expected API response from "${path}".`,
+      { status: response.status, source: 'routing' }
+    );
+  }
+
+  if (!trimmed) {
+    throw new ApiRequestError(
+      `Backend returned an empty response (HTTP ${response.status}) during ${actionLabel}.`,
+      { status: response.status, source: 'upstream' }
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    if (response.status === 413) {
+      throw new ApiRequestError(
+        'Upload error (HTTP 413): The uploaded payload exceeds the server size limit.',
+        { status: 413, source: 'validation' }
+      );
+    }
+
+    throw new ApiRequestError(
+      `Invalid server response (HTTP ${response.status}, Content-Type: ${
+        contentType || 'unknown'
+      }) during ${actionLabel}. Expected JSON.`,
+      { status: response.status, source: 'parse' }
+    );
+  }
+
+  const errObj =
+    parsed && typeof parsed === 'object'
+      ? (parsed as {
+          error?: unknown;
+          message?: unknown;
+          source?: unknown;
+          retryAfterSeconds?: unknown;
+        })
+      : null;
+  const bodyRetryAfter =
+    typeof errObj?.retryAfterSeconds === 'number' &&
+    Number.isFinite(errObj.retryAfterSeconds) &&
+    errObj.retryAfterSeconds > 0
+      ? Math.ceil(errObj.retryAfterSeconds)
+      : undefined;
+  const retryAfterSeconds = headerRetryAfter ?? bodyRetryAfter;
+
+  const serverMessage =
+    typeof errObj?.error === 'string' && errObj.error.trim()
+      ? errObj.error.trim()
+      : typeof errObj?.message === 'string' && errObj.message.trim()
+      ? errObj.message.trim()
+      : response.status === 401
+      ? 'Authentication required. Please sign in with Google to continue.'
+      : response.status === 429
+      ? 'AI service is temporarily unavailable due to usage limits. Please wait a moment before trying again.'
+      : `Backend error (HTTP ${response.status}) during ${actionLabel}.`;
+
+  const errorSource =
+    typeof errObj?.source === 'string'
+      ? errObj.source
+      : response.status === 429
+      ? 'rate-limit'
+      : 'backend';
+
+  recordEndpointCooldownFromResponse(
+    endpointKey,
+    response.status,
+    errorSource,
+    retryAfterSeconds
+  );
+
+  console.error(`[CLEANWISE Client] API error from ${url}`, {
+    status: response.status,
+    source: errorSource,
+    retryAfterSeconds,
+  });
+  throw new ApiRequestError(serverMessage, {
+    status: response.status,
+    source: errorSource,
+    retryAfterSeconds,
+  });
+}
+
+export async function postApiJson<T>(
+  path: string,
+  payload: unknown,
+  actionLabel = 'request',
+  options?: PostApiOptions
+): Promise<T> {
+  const requireAuth = options?.requireAuth ?? true;
+  const { idToken, uidScope } = await resolveRequestAuth(actionLabel, requireAuth);
+
+  const endpointKey = normalizeEndpointKey(path);
+  assertNotInCooldown(endpointKey, actionLabel);
 
   const url = resolveApiUrl(path);
   const serializedBody = JSON.stringify(payload);
@@ -308,69 +473,54 @@ export async function postApiJson<T>(
           source: 'validation',
         });
       }
-      console.error(`[WasteWise Client] Network error during ${actionLabel}`, {
+      console.error(`[CLEANWISE Client] Network error during ${actionLabel}`, {
         url,
         message:
           networkErr instanceof Error ? networkErr.message : String(networkErr),
       });
       throw new ApiRequestError(
-        `Network error: Unable to reach the WasteWise backend for ${actionLabel}. Check your internet connection and try again.`
+        `Network error: Unable to reach the CLEANWISE backend for ${actionLabel}. Check your internet connection and try again.`
       );
     } finally {
       cleanup();
     }
 
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    const headerRetryAfter = parseRetryAfterHeader(
-      response.headers.get('Retry-After')
-    );
     const rawText = await response.text();
     const trimmed = rawText.trim();
+
+    if (!response.ok) {
+      if (
+        endpointKey === '/api/analyze-waste' &&
+        response.status !== 429 &&
+        lastScanRequestSentAtMs === nowMs
+      ) {
+        lastScanRequestSentAtMs = 0;
+      }
+      buildErrorFromTextResponse({
+        path,
+        url,
+        actionLabel,
+        endpointKey,
+        response,
+        rawText,
+      });
+    }
 
     const looksLikeHtml =
       contentType.includes('text/html') ||
       trimmed.startsWith('<!doctype') ||
       trimmed.startsWith('<!DOCTYPE') ||
       trimmed.startsWith('<html');
-
-    if (looksLikeHtml) {
-      console.error(`[WasteWise Client] Received HTML instead of JSON from ${url}`, {
-        status: response.status,
-        contentType,
+    if (looksLikeHtml || !trimmed) {
+      buildErrorFromTextResponse({
+        path,
+        url,
+        actionLabel,
+        endpointKey,
+        response,
+        rawText,
       });
-
-      if (response.status === 413) {
-        throw new ApiRequestError(
-          'Upload error (HTTP 413): The image payload exceeded the server size limit. Please select a smaller photograph.',
-          { status: 413, source: 'validation' }
-        );
-      }
-
-      if (response.status === 200 || response.status === 404) {
-        throw new ApiRequestError(
-          `Routing error (HTTP ${response.status}): The API route "${path}" returned an HTML page instead of the backend function.`,
-          { status: response.status, source: 'routing' }
-        );
-      }
-
-      if (response.status === 502 || response.status === 504) {
-        throw new ApiRequestError(
-          `Gateway error (HTTP ${response.status}): The serverless backend timed out or failed to respond during ${actionLabel}. Please try again with a smaller image.`,
-          { status: response.status, source: 'timeout' }
-        );
-      }
-
-      throw new ApiRequestError(
-        `Server routing error (HTTP ${response.status}): Received HTML instead of JSON from "${path}".`,
-        { status: response.status, source: 'routing' }
-      );
-    }
-
-    if (!trimmed) {
-      throw new ApiRequestError(
-        `Backend returned an empty response (HTTP ${response.status}) during ${actionLabel}.`,
-        { status: response.status, source: 'upstream' }
-      );
     }
 
     const isJsonContentType =
@@ -381,89 +531,12 @@ export async function postApiJson<T>(
     try {
       parsed = JSON.parse(trimmed);
     } catch {
-      if (response.status === 413) {
-        throw new ApiRequestError(
-          'Upload error (HTTP 413): The uploaded image exceeds the server size limit.',
-          { status: 413, source: 'validation' }
-        );
-      }
-
       throw new ApiRequestError(
         `Invalid server response (HTTP ${response.status}, Content-Type: ${
           contentType || 'unknown'
         }) during ${actionLabel}. Expected JSON.`,
         { status: response.status, source: 'parse' }
       );
-    }
-
-    if (!response.ok) {
-      if (
-        endpointKey === '/api/analyze-waste' &&
-        response.status !== 429 &&
-        lastScanRequestSentAtMs === nowMs
-      ) {
-        lastScanRequestSentAtMs = 0;
-      }
-
-      const errObj =
-        parsed && typeof parsed === 'object'
-          ? (parsed as {
-              error?: unknown;
-              message?: unknown;
-              source?: unknown;
-              retryAfterSeconds?: unknown;
-            })
-          : null;
-      const bodyRetryAfter =
-        typeof errObj?.retryAfterSeconds === 'number' &&
-        Number.isFinite(errObj.retryAfterSeconds) &&
-        errObj.retryAfterSeconds > 0
-          ? Math.ceil(errObj.retryAfterSeconds)
-          : undefined;
-      const retryAfterSeconds = headerRetryAfter ?? bodyRetryAfter;
-
-      const serverMessage =
-        typeof errObj?.error === 'string' && errObj.error.trim()
-          ? errObj.error.trim()
-          : typeof errObj?.message === 'string' && errObj.message.trim()
-          ? errObj.message.trim()
-          : response.status === 401
-          ? 'Authentication required. Please sign in with Google to continue.'
-          : response.status === 429
-          ? 'AI analysis is temporarily unavailable due to usage limits. Please wait a moment before trying again.'
-          : `Backend error (HTTP ${response.status}) during ${actionLabel}.`;
-
-      const errorSource =
-        typeof errObj?.source === 'string'
-          ? errObj.source
-          : response.status === 429
-          ? 'rate-limit'
-          : 'backend';
-
-      if (response.status === 429) {
-        const cooldownSeconds = retryAfterSeconds ?? 30;
-        const cooldownUntil = Date.now() + cooldownSeconds * 1000;
-        const prevEndpointUntil = endpointCooldownUntilMs.get(endpointKey) ?? 0;
-        if (cooldownUntil > prevEndpointUntil) {
-          endpointCooldownUntilMs.set(endpointKey, cooldownUntil);
-        }
-        // Only upstream Gemini quota exhaustion ('quota') triggers cross-endpoint protection;
-        // endpoint-specific rate limits ('rate-limit') stay strictly isolated to endpointKey.
-        if (errorSource === 'quota' && cooldownUntil > upstreamQuotaCooldownUntilMs) {
-          upstreamQuotaCooldownUntilMs = cooldownUntil;
-        }
-      }
-
-      console.error(`[WasteWise Client] API error from ${url}`, {
-        status: response.status,
-        source: errorSource,
-        retryAfterSeconds,
-      });
-      throw new ApiRequestError(serverMessage, {
-        status: response.status,
-        source: errorSource,
-        retryAfterSeconds,
-      });
     }
 
     if (!isJsonContentType && typeof parsed !== 'object') {
@@ -482,4 +555,136 @@ export async function postApiJson<T>(
   inFlightRequests.set(dedupeKey, requestPromise);
 
   return await requestPromise;
+}
+
+export type PostApiSseConnection<T> =
+  | {
+      kind: 'stream';
+      response: Response;
+      didTimeout: () => boolean;
+      cleanup: () => void;
+      endpointKey: string;
+    }
+  | {
+      kind: 'json';
+      data: T;
+      cleanup: () => void;
+    };
+
+export async function postApiSse<T>(
+  path: string,
+  payload: unknown,
+  actionLabel = 'request',
+  options?: PostApiOptions
+): Promise<PostApiSseConnection<T>> {
+  const requireAuth = options?.requireAuth ?? true;
+  const { idToken } = await resolveRequestAuth(actionLabel, requireAuth);
+
+  const endpointKey = normalizeEndpointKey(path);
+  assertNotInCooldown(endpointKey, actionLabel);
+
+  const url = resolveApiUrl(path);
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
+  const { signal, didTimeout, cleanup } = createLinkedTimeoutController(
+    timeoutMs,
+    options?.signal
+  );
+
+  let response: Response;
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream, application/json',
+    };
+    if (idToken) {
+      headers.Authorization = `Bearer ${idToken}`;
+    }
+
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (networkErr) {
+    cleanup();
+    if (didTimeout()) {
+      throw new ApiRequestError(
+        `Request timed out during ${actionLabel}. Please try again.`,
+        { status: 504, source: 'timeout' }
+      );
+    }
+    if (
+      (networkErr instanceof DOMException && networkErr.name === 'AbortError') ||
+      (networkErr instanceof Error && networkErr.name === 'AbortError')
+    ) {
+      throw new ApiRequestError(`Request cancelled during ${actionLabel}.`, {
+        status: 499,
+        source: 'validation',
+      });
+    }
+    console.error(`[CLEANWISE Client] Network error during ${actionLabel}`, {
+      url,
+      message:
+        networkErr instanceof Error ? networkErr.message : String(networkErr),
+    });
+    throw new ApiRequestError(
+      `Network error: Unable to reach the CLEANWISE backend for ${actionLabel}. Check your internet connection and try again.`
+    );
+  }
+
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+  if (!response.ok) {
+    const rawText = await response.text().catch(() => '');
+    cleanup();
+    buildErrorFromTextResponse({
+      path,
+      url,
+      actionLabel,
+      endpointKey,
+      response,
+      rawText,
+    });
+  }
+
+  if (contentType.includes('text/event-stream') && response.body) {
+    return {
+      kind: 'stream',
+      response,
+      didTimeout,
+      cleanup,
+      endpointKey,
+    };
+  }
+
+  const rawText = await response.text().catch(() => '');
+  cleanup();
+
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    rawText.trim().startsWith('<!doctype') ||
+    rawText.trim().startsWith('<!DOCTYPE') ||
+    rawText.trim().startsWith('<html');
+
+  if (looksLikeHtml || !rawText.trim()) {
+    buildErrorFromTextResponse({
+      path,
+      url,
+      actionLabel,
+      endpointKey,
+      response,
+      rawText,
+    });
+  }
+
+  try {
+    const parsed = JSON.parse(rawText) as T;
+    return { kind: 'json', data: parsed, cleanup: () => {} };
+  } catch {
+    throw new ApiRequestError(
+      `Invalid server response (HTTP ${response.status}) during ${actionLabel}.`,
+      { status: response.status, source: 'parse' }
+    );
+  }
 }

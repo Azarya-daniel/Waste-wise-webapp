@@ -1,4 +1,5 @@
 import React from 'react';
+import { CleanwiseWordmark } from './CleanwiseLogo';
 import type { WasteSection } from '../types';
 
 interface FooterProps {
@@ -18,27 +19,28 @@ export const Footer: React.FC<FooterProps> = ({
             <button
               type="button"
               onClick={() => onNavigate(isAuthenticated ? 'home' : 'landing')}
-              className="font-display text-xl font-bold text-[#0B192C] dark:text-white hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
+              aria-label="CLEANWISE home"
+              className="inline-flex items-center hover:opacity-90 transition-opacity cursor-pointer"
             >
-              WasteWise
+              <CleanwiseWordmark size="md" showTagline />
             </button>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-sm">
-              Environmental material intelligence platform combining Gemini
-              multimodal analysis, polymer science, transparent impact modeling,
-              and citizen waste monitoring.
+            <p className="mt-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-sm">
+              Making environmental science accessible, encouraging responsible
+              environmental action, and empowering communities through
+              technology, research, education, and innovation.
             </p>
           </div>
 
           <div className="md:col-span-3 space-y-2.5 text-sm">
             <p className="font-semibold text-[#0B192C] dark:text-white">
-              Intelligence &amp; Science
+              Core Workspace
             </p>
             <button
               type="button"
               onClick={() => onNavigate('dashboard')}
               className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
             >
-              Application Dashboard
+              Dashboard
             </button>
             <button
               type="button"
@@ -49,6 +51,26 @@ export const Footer: React.FC<FooterProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => onNavigate('ecochallenge')}
+              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              EcoChallenge
+            </button>
+          </div>
+
+          <div className="md:col-span-4 space-y-2.5 text-sm">
+            <p className="font-semibold text-[#0B192C] dark:text-white">
+              Science &amp; Community
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('wastewatch')}
+              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              WasteWatch
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigate('explorer')}
               className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
             >
@@ -56,51 +78,10 @@ export const Footer: React.FC<FooterProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('impact')}
-              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-            >
-              Impact Intelligence
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('simulator')}
-              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-            >
-              Transformation Simulator
-            </button>
-          </div>
-
-          <div className="md:col-span-4 space-y-2.5 text-sm">
-            <p className="font-semibold text-[#0B192C] dark:text-white">
-              Community &amp; Research
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate('wastewatch')}
-              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-            >
-              WasteWatch Community Map
-            </button>
-            <button
-              type="button"
               onClick={() => onNavigate('research')}
               className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
             >
-              Scientific Research Laboratory
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('observatory')}
-              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-            >
-              Global Waste Observatory
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('ecochallenge')}
-              className="block text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer"
-            >
-              EcoChallenge
+              Research Lab
             </button>
           </div>
         </div>
@@ -111,16 +92,7 @@ export const Footer: React.FC<FooterProps> = ({
             IPCC 2019 Waste Chapter.
           </p>
           <p>
-            Mapping powered by Google Maps Platform (
-            <a
-              href="https://cloud.google.com/maps-platform/terms?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-[#0B192C] dark:hover:text-slate-200"
-            >
-              Terms
-            </a>
-            ).
+            Interactive mapping powered by Leaflet &amp; OpenStreetMap contributors.
           </p>
         </div>
       </div>

@@ -47,7 +47,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     }
     return jsonResponse(200, result.data, guard.responseHeaders);
   } catch (err) {
-    console.error('[WasteWise Cloudflare analyze-waste] Unhandled error', {
+    console.error('[CLEANWISE Cloudflare analyze-waste] Unhandled error', {
       message: err instanceof Error ? err.message : 'Unknown error',
     });
     return jsonResponse(

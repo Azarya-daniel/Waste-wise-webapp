@@ -1,12 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  Archive,
   Award,
-  BarChart3,
   ExternalLink,
   FlaskConical,
-  Globe2,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -15,14 +12,18 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  RefreshCw,
   ScanLine,
   Sparkles,
   Sun,
   X,
 } from 'lucide-react';
+import {
+  calculateCanonicalEcoPoints,
+  calculateLevelProgress,
+} from '../lib/gamificationEngine';
 import { useTheme } from '../lib/themeContext';
-import { ROUTE_DEFINITIONS } from '../lib/routes';
+import { resolvePrimaryNavSection, ROUTE_DEFINITIONS } from '../lib/routes';
+import { CleanwiseMark, CleanwiseWordmark } from './CleanwiseLogo';
 import type { UserProgressProfile, WasteSection } from '../types';
 
 interface AppShellProps {
@@ -43,28 +44,14 @@ interface SidebarNavItem {
 
 const SIDEBAR_GROUPS: Array<{ label: string; items: SidebarNavItem[] }> = [
   {
-    label: 'Workspace',
+    label: 'Core Platform',
     items: [
       { section: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { section: 'intelligence', label: 'AI Waste Scanner', icon: ScanLine },
-      { section: 'archive', label: 'Scan Archive', icon: Archive },
-    ],
-  },
-  {
-    label: 'Science & Modeling',
-    items: [
-      { section: 'explorer', label: 'Science Explorer', icon: FlaskConical },
-      { section: 'impact', label: 'Impact Intelligence', icon: BarChart3 },
-      { section: 'simulator', label: 'Simulator', icon: RefreshCw },
-    ],
-  },
-  {
-    label: 'Field & Community',
-    items: [
-      { section: 'wastewatch', label: 'WasteWatch Map', icon: MapPin },
-      { section: 'research', label: 'Research Lab', icon: Microscope },
-      { section: 'observatory', label: 'Global Observatory', icon: Globe2 },
       { section: 'ecochallenge', label: 'EcoChallenge', icon: Award },
+      { section: 'wastewatch', label: 'WasteWatch', icon: MapPin },
+      { section: 'explorer', label: 'Waste Science Explorer', icon: FlaskConical },
+      { section: 'research', label: 'Research Lab', icon: Microscope },
     ],
   },
 ];
@@ -114,9 +101,24 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   const isDark = theme === 'dark';
+  const primaryNavSection = resolvePrimaryNavSection(activeSection);
   const activeRouteTitle = ROUTE_DEFINITIONS[activeSection]?.title ?? 'Workspace';
   const displayName =
-    userProfile?.displayName || user.displayName || user.email || 'WasteWise Member';
+    userProfile?.displayName || user.displayName || user.email || 'CLEANWISE Member';
+
+  const progressSummary = useMemo(() => {
+    const { points: canonicalPoints } = calculateCanonicalEcoPoints(
+      userProfile?.completedChallenges
+    );
+    const displayPoints = userProfile?.completedChallenges
+      ? canonicalPoints
+      : userProfile?.ecoPoints ?? 0;
+    const levelProgress = calculateLevelProgress(displayPoints);
+    return {
+      ecoPoints: displayPoints,
+      levelProgress,
+    };
+  }, [userProfile?.completedChallenges, userProfile?.ecoPoints]);
 
   const renderSidebarContent = (isMobile: boolean) => {
     const isCollapsedDesktop = !isMobile && collapsed;
@@ -129,14 +131,22 @@ export const AppShell: React.FC<AppShellProps> = ({
             isCollapsedDesktop ? 'justify-center' : 'justify-between gap-2'
           }`}
         >
-          {!isCollapsedDesktop && (
+          {!isCollapsedDesktop ? (
             <button
               type="button"
               onClick={() => handleSelect('dashboard')}
-              className="font-display text-lg font-bold tracking-tight text-[#0B192C] dark:text-white hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="CLEANWISE Dashboard"
+              className="inline-flex items-center hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
-              WasteWise
+              <CleanwiseWordmark size="sm" />
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleSelect('dashboard')}
+              aria-label="CLEANWISE Dashboard"
+              className="hidden"
+            />
           )}
 
           {isMobile ? (
@@ -180,7 +190,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const active = activeSection === item.section;
+                  const active = primaryNavSection === item.section;
                   return (
                     <button
                       key={item.section}
@@ -188,7 +198,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       onClick={() => handleSelect(item.section)}
                       title={isCollapsedDesktop ? item.label : undefined}
                       aria-current={active ? 'page' : undefined}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         isCollapsedDesktop ? 'justify-center' : 'justify-start'
                       } ${
                         active
@@ -236,7 +246,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {displayName}
               </p>
               <p className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-0.5">
-                {userProfile?.ecoPoints ?? 0} EcoPoints
+                {progressSummary.ecoPoints} EcoPoints · Lv.{' '}
+                {progressSummary.levelProgress.level}
+              </p>
+              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {progressSummary.levelProgress.title}
               </p>
             </div>
           )}
@@ -300,7 +314,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
             <div className="min-w-0">
               <p className="text-[10.5px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 hidden sm:block leading-none mb-0.5">
-                WasteWise Workspace
+                CLEANWISE Workspace
               </p>
               <h2 className="font-display text-sm sm:text-base font-semibold text-[#0B192C] dark:text-white truncate">
                 {activeRouteTitle}
@@ -314,8 +328,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={onOpenWiseAi}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Wise AI</span>
+              <CleanwiseMark variant="outline" className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">CLEANWISE AI</span>
             </button>
 
             {activeSection !== 'intelligence' && (

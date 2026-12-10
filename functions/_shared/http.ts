@@ -192,7 +192,7 @@ export function jsonResponse(
 
 export function corsForbiddenResponse(): Response {
   return jsonResponse(403, {
-    error: 'Origin not permitted by WasteWise CORS policy.',
+    error: 'Origin not permitted by CLEANWISE CORS policy.',
     source: 'cors',
   });
 }

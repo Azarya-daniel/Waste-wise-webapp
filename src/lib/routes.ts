@@ -8,18 +8,70 @@ export interface RouteDefinition {
   protected: boolean;
 }
 
+export interface CoreFeatureDefinition {
+  section: WasteSection;
+  num: string;
+  label: string;
+  shortDescription: string;
+}
+
+export const CORE_FEATURES: readonly CoreFeatureDefinition[] = [
+  {
+    section: 'dashboard',
+    num: '01',
+    label: 'Dashboard',
+    shortDescription:
+      'Personal overview, scan analytics, EcoPoints/XP progress, impact summary, and quick navigation.',
+  },
+  {
+    section: 'intelligence',
+    num: '02',
+    label: 'AI Waste Scanner',
+    shortDescription:
+      'Gemini multimodal waste classification across 11 categories, resin detection, and chemistry Q&A.',
+  },
+  {
+    section: 'ecochallenge',
+    num: '03',
+    label: 'EcoChallenge',
+    shortDescription:
+      'Verified source-reduction commitments, EcoPoints, derived level/XP progress, and achievement badges.',
+  },
+  {
+    section: 'wastewatch',
+    num: '04',
+    label: 'WasteWatch',
+    shortDescription:
+      'Geotagged neighborhood waste hotspot reporting, cleanup tracking, and live interactive map.',
+  },
+  {
+    section: 'explorer',
+    num: '05',
+    label: 'Waste Science Explorer',
+    shortDescription:
+      'Material encyclopedia, degradation kinetics, transformation simulator, and global waste baselines.',
+  },
+  {
+    section: 'research',
+    num: '06',
+    label: 'Research Lab',
+    shortDescription:
+      'Gravimetric school and community waste audits, hypotheses, mass-balance charts, and AI peer review.',
+  },
+];
+
 export const ROUTE_DEFINITIONS: Record<WasteSection, RouteDefinition> = {
   landing: {
     section: 'landing',
     path: '/',
-    title: 'WasteWise — Environmental Material Intelligence',
+    title: 'CLEANWISE — Smarter Thinking. Cleaner Living.',
     group: 'public',
     protected: false,
   },
   home: {
     section: 'home',
     path: '/home',
-    title: 'WasteWise — Public Overview',
+    title: 'CLEANWISE — Public Overview',
     group: 'public',
     protected: false,
   },
@@ -54,35 +106,35 @@ export const ROUTE_DEFINITIONS: Record<WasteSection, RouteDefinition> = {
   impact: {
     section: 'impact',
     path: '/impact',
-    title: 'Environmental Impact',
+    title: 'Environmental Impact Calculator',
     group: 'science',
     protected: false,
   },
   simulator: {
     section: 'simulator',
     path: '/simulator',
-    title: 'Transformation Simulator',
+    title: 'Waste Transformation Simulator',
     group: 'science',
     protected: false,
   },
   wastewatch: {
     section: 'wastewatch',
     path: '/wastewatch',
-    title: 'WasteWatch Community',
+    title: 'WasteWatch',
     group: 'field',
     protected: true,
   },
   research: {
     section: 'research',
     path: '/research',
-    title: 'Research Laboratory',
+    title: 'Research Lab',
     group: 'field',
     protected: true,
   },
   observatory: {
     section: 'observatory',
     path: '/observatory',
-    title: 'Global Observatory',
+    title: 'Global Waste Observatory',
     group: 'field',
     protected: false,
   },
@@ -133,6 +185,24 @@ export function isProtectedSection(section: WasteSection): boolean {
 
 export function isLandingSection(section: WasteSection): boolean {
   return section === 'landing' || section === 'home';
+}
+
+/**
+ * Maps supporting sub-routes (/archive, /impact, /simulator, /observatory)
+ * to their parent core feature so primary navigation highlights stay consistent
+ * across the consolidated six-feature architecture.
+ */
+export function resolvePrimaryNavSection(section: WasteSection): WasteSection {
+  switch (section) {
+    case 'archive':
+    case 'impact':
+      return 'dashboard';
+    case 'simulator':
+    case 'observatory':
+      return 'explorer';
+    default:
+      return section;
+  }
 }
 
 /**

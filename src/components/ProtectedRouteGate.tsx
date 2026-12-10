@@ -1,6 +1,7 @@
 import React from 'react';
-import { AlertCircle, ArrowLeft, ExternalLink, Lock, LogIn } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ExternalLink, LogIn } from 'lucide-react';
 import { ROUTE_DEFINITIONS } from '../lib/routes';
+import { CleanwiseMark } from './CleanwiseLogo';
 import type { WasteSection } from '../types';
 
 interface ProtectedRouteGateProps {
@@ -32,20 +33,20 @@ export const ProtectedRouteGate: React.FC<ProtectedRouteGateProps> = ({
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 py-20">
       <div className="bg-white dark:bg-[#0B192C] border border-slate-200 dark:border-[#1E3252] rounded-xl p-8 text-center">
-        <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/35 flex items-center justify-center text-emerald-700 dark:text-emerald-300 mx-auto mb-5">
-          <Lock className="w-5 h-5" />
+        <div className="w-12 h-12 rounded-xl bg-[#07111F] border border-emerald-500/35 flex items-center justify-center mx-auto mb-5">
+          <CleanwiseMark className="w-10 h-10" variant="badge" />
         </div>
 
         <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-          Authentication Required
+          CLEANWISE · Authentication Required
         </p>
         <h1 className="font-display text-2xl font-bold text-[#0B192C] dark:text-white">
           Sign in to access {routeTitle}
         </h1>
         <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Your personal dashboard, Gemini AI Waste Scanner, Scan Archive,
-          WasteWatch reports, Research Lab audits, and EcoChallenge progress are
-          protected and synced securely to your WasteWise account.
+          Your Dashboard, AI Waste Scanner, EcoChallenge progress, WasteWatch
+          reports, and Research Lab audits are protected and synced securely to
+          your CLEANWISE account.
         </p>
 
         {authError && (
@@ -91,7 +92,7 @@ export const ProtectedRouteGate: React.FC<ProtectedRouteGateProps> = ({
               }`}
             >
               <ExternalLink className="w-4 h-4" />
-              Open WasteWise in New Tab
+              Open CLEANWISE in New Tab
             </a>
           )}
 
@@ -107,7 +108,7 @@ export const ProtectedRouteGate: React.FC<ProtectedRouteGateProps> = ({
 
         {isInIframe && !authError && (
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            Embedded preview frames sometimes block Google Sign-In popups or browser storage. If sign-in does not open, use Open WasteWise in New Tab.
+            Embedded preview frames sometimes block Google Sign-In popups or browser storage. If sign-in does not open, use Open CLEANWISE in New Tab.
           </p>
         )}
       </div>

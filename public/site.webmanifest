@@ -1,12 +1,18 @@
 {
-  "name": "WasteWise — Environmental Material Intelligence",
-  "short_name": "WasteWise",
-  "description": "AI-powered environmental material intelligence, lifecycle analytics, community waste mapping, and scientific research platform.",
+  "name": "CLEANWISE — Smarter Thinking. Cleaner Living.",
+  "short_name": "CLEANWISE",
+  "description": "Environmental science, technology, research, and innovation platform powered by AI material intelligence, lifecycle analytics, and CLEANWISE AI.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8FAFC",
+  "background_color": "#07111F",
   "theme_color": "#0B192C",
   "icons": [
+    {
+      "src": "/cleanwise-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/assets/aistudio/android-chrome-192x192_df716f3d.png",
       "sizes": "192x192",

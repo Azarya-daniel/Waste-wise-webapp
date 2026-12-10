@@ -3,6 +3,7 @@ import { User } from 'firebase/auth';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { Award, CheckCircle2, Circle } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { calculateLevelProgress } from '../lib/gamificationEngine';
 import { ACHIEVEMENT_BADGES, ECO_CHALLENGES } from '../lib/wastewiseData';
 import type { UserProgressProfile } from '../types';
 
@@ -40,6 +41,7 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
   const unlockedBadges = ACHIEVEMENT_BADGES.filter(
     (b) => totalPoints >= b.thresholdPoints
   );
+  const levelProgress = calculateLevelProgress(totalPoints);
 
   const pillars = ['All', 'Reduce', 'Reuse', 'Recycle', 'Science Audit', 'Community'];
   const visibleChallenges =
@@ -102,7 +104,7 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
         <div className="max-w-3xl">
           <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
-            Module 08 · Measurable Source Reduction &amp; Civic Action
+            Core Feature 03 · Measurable Source Reduction &amp; Civic Action
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
             EcoChallenge
@@ -133,31 +135,43 @@ export const EcoChallengeHub: React.FC<EcoChallengeHubProps> = ({
 
       {/* Progress & Badges Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
-        <div className="lg:col-span-5 bg-slate-50 dark:bg-[#0B192C] text-[#0B192C] dark:text-white rounded-xl p-6 border border-slate-200 dark:border-[#1E3252] transition-colors">
-          <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-            Cumulative Impact Points
-          </p>
-          <div className="mt-2 flex items-baseline gap-3">
-            <span className="font-mono tabular-nums text-4xl font-bold">
-              {totalPoints}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-300">
-              / {ECO_CHALLENGES.reduce((s, c) => s + c.points, 0)} max pts
-            </span>
+        <div className="lg:col-span-5 bg-slate-50 dark:bg-[#0B192C] text-[#0B192C] dark:text-white rounded-xl p-6 border border-slate-200 dark:border-[#1E3252] transition-colors flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                EcoPoints &amp; Level Progress
+              </p>
+              <span className="text-xs font-mono font-semibold text-[#0B192C] dark:text-emerald-200 tabular-nums">
+                Lv. {levelProgress.level} · {levelProgress.title}
+              </span>
+            </div>
+            <div className="mt-2 flex items-baseline gap-3">
+              <span className="font-mono tabular-nums text-4xl font-bold">
+                {totalPoints}
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-300 tabular-nums">
+                EcoPoints ({levelProgress.totalXp} XP) ·{' '}
+                {ECO_CHALLENGES.reduce((s, c) => s + c.points, 0)} max pts
+              </span>
+            </div>
+            <div className="mt-4 h-2.5 bg-slate-200 dark:bg-[#162B47] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full transition-all duration-200"
+                style={{
+                  width: `${levelProgress.progressPct}%`,
+                }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+              <span>
+                {levelProgress.xpIntoLevel}/{levelProgress.xpRequiredForLevel} XP in level
+              </span>
+              <span>
+                {levelProgress.xpToNextLevel} XP to Lv. {levelProgress.level + 1}
+              </span>
+            </div>
           </div>
-          <div className="mt-4 h-2.5 bg-slate-200 dark:bg-[#162B47] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full transition-all duration-200"
-              style={{
-                width: `${
-                  (totalPoints /
-                    ECO_CHALLENGES.reduce((s, c) => s + c.points, 0)) *
-                  100
-                }%`,
-              }}
-            />
-          </div>
-          <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+          <p className="pt-3 border-t border-slate-200 dark:border-[#1E3252] text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
             {completedIds.length} of {ECO_CHALLENGES.length} challenges
             completed · {unlockedBadges.length} badges unlocked
           </p>

@@ -360,7 +360,13 @@ function getSimulationScenario(
   };
 }
 
-export const WasteTransformationSimulator: React.FC = () => {
+interface WasteTransformationSimulatorProps {
+  embedded?: boolean;
+}
+
+export const WasteTransformationSimulator: React.FC<WasteTransformationSimulatorProps> = ({
+  embedded = false,
+}) => {
   const [material, setMaterial] = useState<SimMaterialId>('pet');
   const [process, setProcess] = useState<SimProcessId>('recycling');
   const [contaminationPct, setContaminationPct] = useState<number>(6);
@@ -392,14 +398,20 @@ export const WasteTransformationSimulator: React.FC = () => {
   const currentStage = scenario.stages[activeStageIdx] || scenario.stages[0];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+    <div className={embedded ? 'space-y-2' : 'max-w-7xl mx-auto px-4 sm:px-6 py-10'}>
       <div className="max-w-3xl mb-6">
         <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-          Module 04 · Interactive Educational Process Model
+          Supporting Tool · Interactive Educational Process Model
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
-          Waste Transformation Simulator
-        </h1>
+        {embedded ? (
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0B192C] dark:text-white">
+            Waste Transformation Simulator
+          </h2>
+        ) : (
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
+            Waste Transformation Simulator
+          </h1>
+        )}
         <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Step through the physical, thermal, and biological reactions inside
           sorting plants, furnaces, refill lines, compost windrows, and

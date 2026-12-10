@@ -6,11 +6,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   analyzeWasteImageRequest,
+  formatSseEvent,
   isGeminiKeyConfigured,
   researchReviewRequest,
   validateAiEndpointPayload,
   wasteChatRequest,
   wiseAiRequest,
+  wiseAiStreamRequest,
 } from './src/lib/wasteGeminiService.ts';
 import {
   extractBearerToken,
@@ -45,7 +47,7 @@ function applyApiCors(req: Request, res: Response): boolean {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (!cors.allowed) {
     res.status(403).json({
-      error: 'Origin not permitted by WasteWise CORS policy.',
+      error: 'Origin not permitted by CLEANWISE CORS policy.',
       source: 'cors',
     });
     return false;
@@ -90,7 +92,7 @@ function handleJsonAiEndpoint(
     if (!token) {
       res.status(401).json({
         error:
-          'Authentication required. Please sign in with Google to use WasteWise AI services.',
+          'Authentication required. Please sign in with Google to use CLEANWISE AI services.',
         source: 'auth',
       });
       return;
@@ -283,12 +285,182 @@ export async function createWasteWiseApp() {
   );
   app.all('/api/research-review', rejectWrongMethod('POST'));
 
-  app.post(
-    '/api/wise-ai',
-    handleJsonAiEndpoint('wise-ai', (body, uid, signal) =>
-      wiseAiRequest(body, undefined, uid, signal)
-    )
-  );
+  app.post('/api/wise-ai', async (req: Request, res: Response) => {
+    if (!applyApiCors(req, res)) return;
+
+    const token = extractBearerToken(req.get('authorization'));
+    if (!token) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(401).json({
+        error:
+          'Authentication required. Please sign in with Google to use CLEANWISE AI services.',
+        source: 'auth',
+      });
+      return;
+    }
+
+    const authResult = await verifyFirebaseIdToken(token);
+    if (!authResult.ok) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(authResult.status).json({
+        error: authResult.error,
+        source: authResult.source,
+      });
+      return;
+    }
+
+    const ct = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (ct !== 'application/json' && !ct.endsWith('+json')) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(415).json({
+        error: 'Unsupported Content-Type. Expected application/json.',
+        source: 'validation',
+      });
+      return;
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(400).json({
+        error: 'Request payload must be a valid JSON object.',
+        source: 'validation',
+      });
+      return;
+    }
+
+    const bodyRecord = req.body as Record<string, unknown>;
+    if (
+      'apiKey' in bodyRecord ||
+      'geminiApiKey' in bodyRecord ||
+      'GEMINI_API_KEY' in bodyRecord
+    ) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(400).json({
+        error:
+          'Client-supplied API keys are not accepted. AI credentials are managed strictly on the server.',
+        source: 'validation',
+      });
+      return;
+    }
+
+    const payloadValidation = validateAiEndpointPayload('wise-ai', req.body);
+    if (!payloadValidation.ok) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(payloadValidation.status).json({
+        error: payloadValidation.error,
+        source: payloadValidation.source,
+      });
+      return;
+    }
+
+    const rateDecision = await enforceRateLimit('wise-ai', authResult.user.uid);
+    for (const [k, v] of Object.entries(rateDecision.headers)) {
+      res.setHeader(k, v);
+    }
+
+    if (!rateDecision.allowed) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(rateDecision.status).json({
+        error: rateDecision.error,
+        source: rateDecision.source,
+        scope: rateDecision.scope,
+        retryAfterSeconds: rateDecision.retryAfterSeconds,
+      });
+      return;
+    }
+
+    const wantsStream =
+      bodyRecord.stream === true ||
+      (req.get('accept') || '').toLowerCase().includes('text/event-stream');
+
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableFinished) {
+        abortController.abort();
+      }
+    };
+    res.on('close', onClose);
+
+    try {
+      if (!wantsStream) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        const result = await wiseAiRequest(
+          req.body,
+          undefined,
+          authResult.user.uid,
+          abortController.signal
+        );
+        if (abortController.signal.aborted || res.writableEnded) {
+          return;
+        }
+        if (!result.ok) {
+          if (result.retryAfterSeconds) {
+            res.setHeader('Retry-After', String(result.retryAfterSeconds));
+          }
+          res.status(result.status).json({
+            error: result.error,
+            source: result.source,
+            ...(result.retryAfterSeconds
+              ? { retryAfterSeconds: result.retryAfterSeconds }
+              : {}),
+          });
+          return;
+        }
+        res.status(200).json(result.data);
+        return;
+      }
+
+      const streamInit = await wiseAiStreamRequest(
+        req.body,
+        undefined,
+        authResult.user.uid,
+        abortController.signal
+      );
+
+      if (abortController.signal.aborted || res.writableEnded) {
+        if (streamInit.ok) streamInit.abort();
+        return;
+      }
+
+      if (!streamInit.ok) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        if (streamInit.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(streamInit.retryAfterSeconds));
+        }
+        res.status(streamInit.status).json({
+          error: streamInit.error,
+          source: streamInit.source,
+          ...(streamInit.retryAfterSeconds
+            ? { retryAfterSeconds: streamInit.retryAfterSeconds }
+            : {}),
+        });
+        return;
+      }
+
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders?.();
+
+      try {
+        for await (const event of streamInit.stream) {
+          if (abortController.signal.aborted || res.writableEnded) {
+            streamInit.abort();
+            break;
+          }
+          res.write(formatSseEvent(event.type, event));
+        }
+      } finally {
+        if (!res.writableEnded) {
+          res.end();
+        }
+      }
+    } finally {
+      res.off('close', onClose);
+    }
+  });
   app.all('/api/wise-ai', rejectWrongMethod('POST'));
 
   // Never let unknown /api/* routes fall through to SPA index.html
@@ -298,7 +470,7 @@ export async function createWasteWiseApp() {
       .status(404)
       .type('application/json; charset=utf-8')
       .json({
-        error: 'Requested WasteWise API endpoint not found.',
+        error: 'Requested CLEANWISE API endpoint not found.',
         source: 'validation',
       });
   });
@@ -326,12 +498,12 @@ export async function createWasteWiseApp() {
         typedErr?.type === 'entity.parse.failed'
       ) {
         res.status(400).json({
-          error: 'Invalid JSON request payload sent to the WasteWise API.',
+          error: 'Invalid JSON request payload sent to the CLEANWISE API.',
           source: 'validation',
         });
         return;
       }
-      console.error('[WasteWise Express] Unhandled middleware error', {
+      console.error('[CLEANWISE Express] Unhandled middleware error', {
         path: req.path,
         status: typedErr?.status ?? 500,
       });
@@ -367,13 +539,13 @@ async function startServer() {
       if (fs.existsSync(indexHtmlPath)) {
         res.sendFile(indexHtmlPath);
       } else {
-        res.status(503).send('WasteWise production bundle not built yet.');
+        res.status(503).send('CLEANWISE production bundle not built yet.');
       }
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`WasteWise server running at http://localhost:${PORT}`);
+    console.log(`CLEANWISE server running at http://localhost:${PORT}`);
   });
 }
 
@@ -382,7 +554,7 @@ if (
   path.resolve(process.argv[1]) === path.resolve(__filename)
 ) {
   startServer().catch((err) => {
-    console.error('Failed to start WasteWise server:', err);
+    console.error('Failed to start CLEANWISE server:', err);
     process.exit(1);
   });
 }

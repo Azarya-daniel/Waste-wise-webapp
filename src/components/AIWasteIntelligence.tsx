@@ -781,10 +781,10 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
       {/* Header */}
       <div className="max-w-3xl mb-8">
         <p className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-          Module 01 · Multimodal Vision &amp; Polymer Chemistry
+          Core Feature 02 · Multimodal Vision &amp; Polymer Chemistry
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B192C] dark:text-white">
-          AI Waste Intelligence
+          AI Waste Scanner
         </h1>
         <p className="mt-2.5 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           Upload or capture an image of any waste material. Gemini inspects
@@ -1395,7 +1395,7 @@ export const AIWasteIntelligence: React.FC<AIWasteIntelligenceProps> = ({
                         }`}
                       >
                         <div className="text-[11px] font-mono uppercase tracking-wider opacity-70 mb-1">
-                          {msg.role === 'user' ? 'You' : 'WasteWise Science AI'}
+                          {msg.role === 'user' ? 'You' : 'CLEANWISE AI'}
                         </div>
                         {msg.text}
                       </div>

@@ -22,7 +22,7 @@ export function onRequest(context: PagesContext): Response {
   return jsonResponse(
     404,
     {
-      error: 'Requested WasteWise API endpoint not found.',
+      error: 'Requested CLEANWISE API endpoint not found.',
       source: 'validation',
     },
     undefined,
